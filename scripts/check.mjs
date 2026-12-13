@@ -1,0 +1,141 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { checkSource, assets, files } from './boundary.mjs';
+import { works, published, fonts, fontRoot } from '../src/lib/editions.mjs';
+
+checkSource();
+const origin = 'https://carambi.com';
+const dir = 'dist';
+const bytes = (p) => readFileSync(dir + '/' + p);
+const html = (p) => bytes(p).toString('utf8');
+const pageFor = (p) => (p.endsWith('/') ? p.slice(1) + 'index.html' : p.slice(1));
+const pages = ['/', '/zh/', ...works.map((w) => w.path), '/404.html'];
+const rendered = files(dir);
+const latin = ['newsreader-latin-standard-normal', 'source-sans-3-latin-wght-normal'].map((prefix) => {
+  const matches = rendered.filter(
+    (f) => f.startsWith('_astro/' + prefix + '.') && /^_astro\/[\w-]+\.[\w-]+\.woff2$/.test(f),
+  );
+  assert.equal(matches.length, 1, 'Unexpected Latin font');
+  const family = prefix.startsWith('newsreader') ? 'newsreader' : 'source-sans-3';
+  assert.deepEqual(
+    bytes(matches[0]),
+    readFileSync('node_modules/@fontsource-variable/' + family + '/files/' + prefix + '.woff2'),
+  );
+  return matches[0];
+});
+const expected = [
+  ...pages.map(pageFor),
+  ...assets,
+  'robots.txt',
+  'sitemap.xml',
+  ...fonts.map((f) => 'fonts/' + f),
+  ...latin,
+].sort();
+assert.deepEqual(rendered, expected, 'Unexpected or missing Pages file');
+for (const f of assets) assert.deepEqual(bytes(f), readFileSync('public/' + f));
+for (const f of fonts) assert.deepEqual(bytes('fonts/' + f), readFileSync(fontRoot + '/' + f));
+for (const f of ['social/carambi-en.png', 'social/carambi-zh.png']) {
+  const png = bytes(f);
+  assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+  assert.equal(png.readUInt32BE(16), 1200);
+  assert.equal(png.readUInt32BE(20), 630);
+}
+assert.equal(html('robots.txt'), readFileSync('src/data/robots.txt', 'utf8'));
+assert.deepEqual(
+  [...html('sitemap.xml').matchAll(/<loc>([^<]*)<\/loc>/g)].map((x) => x[1]),
+  ['/', '/zh/', ...published.map((w) => w.path)].map((p) => origin + p),
+);
+const allowedExternal = new Set(['https://space.bilibili.com/348946100/', 'https://github.com/yangtaomijian']);
+const guides = JSON.parse(readFileSync('src/data/guides.json'));
+for (const g of guides)
+  for (const item of [g.zh, g.en])
+    if (item) {
+      const address = new URL(item.url);
+      assert.equal(address.protocol, 'https:');
+      assert.match(address.hostname, /^[a-z-]+\.carambi\.com$/);
+      allowedExternal.add(item.url);
+    }
+for (const w of works)
+  if (w.url) {
+    allowedExternal.add(w.url);
+    for (const b of w.blocks) if (b.level || b.gap) allowedExternal.add(w.url + '?t=' + (b.at ?? b.gap.st));
+  }
+const anchors = new Map();
+for (const path of pages) {
+  const doc = html(pageFor(path));
+  const ids = [...doc.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(ids.length, new Set(ids).size, 'Duplicate id ' + path);
+  anchors.set(path, new Set(ids));
+}
+let links = 0;
+for (const path of pages) {
+  const doc = html(pageFor(path));
+  const w = works.find((item) => item.path === path);
+  const missing = path === '/404.html';
+  const en = path === '/' || missing;
+  assert(doc.includes('lang="' + (en ? 'en' : 'zh-CN') + '"'));
+  assert.equal((doc.match(/<h1\b/g) || []).length, 1);
+  assert(
+    !/(?:file:\/\/|\/Users\/|\.obsidian\/|\/private\/tmp\/|localhost:|127\.0\.0\.1:|sourceMappingURL=|\.srt\b|BEGIN [A-Z ]*PRIVATE KEY|github_pat_|<iframe\b|<script[^>]*\ssrc=|<video\b|<audio\b)/i.test(
+      doc,
+    ),
+    'Unexpected content ' + path,
+  );
+  assert.equal(doc.includes('name="robots" content="noindex'), missing);
+  assert.equal((doc.match(/rel="canonical"/g) || []).length, missing ? 0 : 1);
+  if (!missing) {
+    assert(doc.includes('rel="canonical" href="' + origin + path + '"'));
+    assert(doc.includes('property="og:url" content="' + origin + path + '"'));
+    assert(doc.includes('name="twitter:card" content="summary_large_image"'));
+    const card = origin + '/social/carambi-' + (en ? 'en' : 'zh') + '.png';
+    assert(
+      doc.includes('property="og:image" content="' + card + '"') &&
+        doc.includes('name="twitter:image" content="' + card + '"'),
+    );
+  }
+  assert.equal((doc.match(/rel="alternate"/g) || []).length, w || missing ? 0 : 3);
+  if (w) {
+    const data = JSON.parse(doc.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1]);
+    assert.equal(data.headline, w.title);
+    assert.equal(data.author.name, w.by);
+    assert.equal(data.mainEntityOfPage, origin + path);
+    assert.equal(data.datePublished, w.publishedOn);
+    assert.equal(data.dateCreated, w.writtenOn);
+    assert.equal(data.isBasedOn, w.url);
+    assert(doc.includes('property="article:published_time" content="' + w.publishedOn + '"'));
+    assert.equal(doc.includes('property="og:locale:alternate"'), false);
+    for (const b of w.blocks) assert(anchors.get(path).has(b.id));
+  } else if (!missing) {
+    for (const id of ['guides', 'guides-title', 'about', 'about-title', 'hero-title'])
+      assert(anchors.get(path).has(id));
+    for (const [language, to] of [
+      ['en', '/'],
+      ['zh-Hans', '/zh/'],
+      ['x-default', '/'],
+    ])
+      assert(doc.includes('hreflang="' + language + '" href="' + origin + to + '"'));
+    for (const item of works) assert(doc.includes('href="' + item.path + (en ? '?from=en' : '') + '"'));
+  }
+  for (const match of doc.matchAll(/<a\b[^>]*?\shref="([^"]*)"[^>]*>/g)) {
+    links++;
+    const href = match[1];
+    const u = new URL(href, origin + path);
+    if (u.origin !== origin) {
+      assert(allowedExternal.has(href), 'Unexpected destination ' + href);
+      assert(match[0].includes('rel="noopener noreferrer"'));
+    } else {
+      assert(anchors.has(u.pathname), 'Dangling page ' + href);
+      assert(!u.hash || anchors.get(u.pathname).has(u.hash.slice(1)), 'Dangling fragment ' + href);
+      assert(!u.search || u.search === '?from=en');
+    }
+  }
+}
+console.log(
+  JSON.stringify({
+    mode: 'public',
+    files: rendered.length,
+    pages: pages.length,
+    links,
+    readings: works.length,
+  }),
+);

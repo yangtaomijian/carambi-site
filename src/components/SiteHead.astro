@@ -1,48 +1,130 @@
 ---
-interface Props {
-  locale: 'en' | 'zh-CN';
-}
-
-const { locale } = Astro.props;
-const site = Astro.site;
-if (!site) throw new Error('Astro site origin is required for production metadata');
-
-const englishUrl = new URL('/', site).href;
-const chineseUrl = new URL('/zh/', site).href;
-const english = locale === 'en';
-const title = english ? 'Carambi — Guides & Reference Projects' : 'Carambi — 攻略与参考项目';
-const description = english
-  ? 'Independent guides and reference projects for furry visual novels and related games.'
-  : '为兽人视觉小说及相关游戏整理的独立攻略与参考项目。';
-const canonical = english ? englishUrl : chineseUrl;
-const image = new URL(english ? '/social/carambi-en.png' : '/social/carambi-zh.png', site).href;
-const imageAlt = english ? 'Carambi — Guides & reference projects' : 'Carambi — 攻略与参考项目';
-const ogLocale = english ? 'en_US' : 'zh_CN';
-const alternateLocale = english ? 'zh_CN' : 'en_US';
+import { essays, episodes, issue } from '../lib/editions.mjs';
+import '../styles/fonts.css';
+const { locale, work, missing = false } = Astro.props;
+const en = locale === 'en',
+  home = !work && !missing;
+const site = Astro.site!;
+const canonical = new URL(work?.path || (en ? '/' : '/zh/'), site).href;
+const image = new URL('/social/carambi-' + (en ? 'en' : 'zh') + '.png', site).href;
+const writing = [
+  essays.length && (en ? 'essays' : '文章'),
+  episodes.length && (en ? 'video transcripts' : '视频文字稿'),
+].filter(Boolean);
+const guides = en ? 'Guides for furry visual novels and related games' : '兽人视觉小说及相关游戏攻略';
+const title = missing
+  ? 'Page not found · Carambi'
+  : work
+    ? work.title + ' · 杨桃 · Carambi'
+    : en
+      ? 'Carambi · 杨桃'
+      : '杨桃 · Carambi';
+const description = work
+  ? work.series
+    ? [work.by, work.series, issue(work.num), '视频文字稿'].join(' · ')
+    : work.by + ' · ' + work.title
+  : guides +
+    (writing.length
+      ? en
+        ? '. Chinese ' + writing.join(' and ') + '.'
+        : '。杨桃的' + writing.join('和') + '。'
+      : en
+        ? '.'
+        : '。');
+const imageAlt = 'Carambi · 杨桃';
+const article = work
+  ? {
+      '@context': 'https://schema.org',
+      '@type': 'Article',
+      headline: work.title,
+      inLanguage: 'zh-CN',
+      author: { '@type': 'Person', name: work.by },
+      image,
+      mainEntityOfPage: canonical,
+      dateCreated: work.writtenOn,
+      datePublished: work.publishedOn,
+      isBasedOn: work.url,
+    }
+  : null;
 ---
 
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style is:inline>
+  @font-face {
+    font-family: Wen;
+    src: url('/fonts/LXGWWenKai-Regular-subset.woff2');
+    font-display: swap;
+  }
+  @font-face {
+    font-family: Song;
+    src: url('/fonts/NotoSerifSC-subset.woff2');
+    font-weight: 200 900;
+    font-display: swap;
+  }
+</style>
 <title>{title}</title>
-<meta name="description" content={description} />
-<meta name="theme-color" content="#f5f2e9" />
+<meta name="color-scheme" content="light dark" />
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#fbf9f3" />
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#201e1c" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-<link rel="canonical" href={canonical} />
-<link rel="alternate" hreflang="en" href={englishUrl} />
-<link rel="alternate" hreflang="zh-Hans" href={chineseUrl} />
-<link rel="alternate" hreflang="x-default" href={englishUrl} />
-<meta property="og:type" content="website" />
-<meta property="og:site_name" content="Carambi" />
-<meta property="og:title" content={title} />
-<meta property="og:description" content={description} />
-<meta property="og:url" content={canonical} />
-<meta property="og:locale" content={ogLocale} />
-<meta property="og:locale:alternate" content={alternateLocale} />
-<meta property="og:image" content={image} />
-<meta property="og:image:type" content="image/png" />
-<meta property="og:image:width" content="1200" />
-<meta property="og:image:height" content="630" />
-<meta property="og:image:alt" content={imageAlt} />
-<meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content={title} />
-<meta name="twitter:description" content={description} />
-<meta name="twitter:image" content={image} />
-<meta name="twitter:image:alt" content={imageAlt} />
+<link rel="preload" href="/fonts/carambi.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
+{!missing && (
+  <link
+    rel="preload"
+    href="/fonts/LXGWWenKai-Regular-subset.woff2"
+    as="font"
+    type="font/woff2"
+    crossorigin="anonymous"
+  />
+)}
+{missing && <meta name="robots" content="noindex,nofollow,noarchive" />}
+{!missing && (
+  <>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    {home && (
+      <>
+        <link rel="alternate" hreflang="en" href={new URL('/', site).href} />
+        <link rel="alternate" hreflang="zh-Hans" href={new URL('/zh/', site).href} />
+        <link rel="alternate" hreflang="x-default" href={new URL('/', site).href} />
+        <meta property="og:locale:alternate" content={en ? 'zh_CN' : 'en_US'} />
+      </>
+    )}
+    <meta property="og:type" content={home ? 'website' : 'article'} />
+    <meta property="og:site_name" content="Carambi" />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:locale" content={en ? 'en_US' : 'zh_CN'} />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    {Object.entries({ title, description, image, 'image:alt': imageAlt }).map(([name, value]) => (
+      <>
+        <meta property={'og:' + name} content={value} />
+        <meta name={'twitter:' + name} content={value} />
+      </>
+    ))}
+    {work && <meta name="author" content={work.by} />}
+    {work?.publishedOn && <meta property="article:published_time" content={work.publishedOn} />}
+    {article && (
+      <script
+        type="application/ld+json"
+        is:inline
+        set:html={JSON.stringify(article).replaceAll('<', '\\u003c')}
+      />
+    )}
+  </>
+)}
+<script is:inline>
+  function syncPaper() {
+    try {
+      const tone = localStorage.getItem('carambi-tone');
+      if (tone === 'dark' || tone === 'light') document.documentElement.dataset.tone = tone;
+      else delete document.documentElement.dataset.tone;
+    } catch {}
+  }
+  syncPaper();
+  window.addEventListener('pageshow', syncPaper);
+  window.addEventListener('storage', syncPaper);
+</script>

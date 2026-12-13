@@ -1,0 +1,189 @@
+---
+import SiteHead from './SiteHead.astro';
+import Arrow from './ExternalArrow.astro';
+import Title from './Title.astro';
+import imprint from '../fruit.svg?raw';
+import guides from '../data/guides.json';
+import { essays, episodes, series, issue } from '../lib/editions.mjs';
+import '../styles/home.css';
+const { locale } = Astro.props;
+const en = locale === 'en',
+  alt = en ? 'zh-CN' : 'en',
+  label = en ? '中文' : 'English';
+const caption = en ? 'Guides for furry visual novels and related games' : '兽人视觉小说及相关游戏攻略';
+const active = Boolean(essays.length || episodes.length);
+const target = (path: string) => path + (en ? '?from=en' : '');
+---
+
+<!doctype html>
+<html id="top" lang={locale}>
+  <head>
+    <SiteHead locale={locale} />
+  </head>
+  <body>
+    <a href="#guides" class="skip">
+      {en ? 'Skip to guides' : '跳到攻略'}
+    </a>
+    <main class:list={['cover', { 'only-guides': !active }]}>
+      <header id="about" class="identity">
+        <h1 class="word" lang="en" id="hero-title">
+          Carambi
+        </h1>
+        <span class="sign" lang="zh-CN" id="about-title">
+          杨桃
+        </span>
+        <nav aria-label={en ? 'Site links' : '站点链接'} class="links">
+          <a data-switch hreflang={alt} lang={alt} href={en ? '/zh/' : '/'}>
+            {label}
+          </a>
+          <a href="https://space.bilibili.com/348946100/" target="_blank" rel="noopener noreferrer">
+            {en ? 'Bilibili' : '哔哩哔哩'}
+            <Arrow />
+          </a>
+          <a href="https://github.com/yangtaomijian" lang="en" target="_blank" rel="noopener noreferrer">
+            GitHub
+            <Arrow />
+          </a>
+        </nav>
+      </header>
+      <div class="fruit" set:html={imprint} />
+      {active && (
+        <section class="writing" aria-labelledby="writing">
+          <h2 id="writing">{en ? 'Writing in Chinese' : essays.length ? '文章' : '视频文字稿'}</h2>
+          {essays.length > 0 && (
+            <ul class="essays">
+              {essays.map((work) => (
+                <li>
+                  <a href={target(work.path)} class="to-text" hreflang="zh-CN">
+                    <span class="article-name" lang="zh-CN">
+                      {work.title}
+                    </span>
+                    <svg
+                      class="next"
+                      aria-hidden="true"
+                      width="32"
+                      height="22"
+                      viewBox="0 0 32 22"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.45"
+                    >
+                      <path d="M0 11H30M21 2L30 11 21 20" />
+                    </svg>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+          {episodes.length > 0 && (
+            <details class="scripts" id="scripts">
+              <summary>
+                <span class="tree">
+                  {en ? 'Video transcripts in Chinese' : '视频文字稿'}
+                  <span class="series-names" lang="zh-CN">
+                    {series.map((s, i) => (
+                      <>
+                        {i > 0 && <span aria-hidden="true"> · </span>}
+                        {s}
+                      </>
+                    ))}
+                  </span>
+                </span>
+                <span class="count">
+                  {episodes.length}
+                  {en ? '' : ' 篇'}
+                </span>
+                <svg viewBox="0 0 20 20" aria-hidden="true">
+                  <path d="M2 10H18" />
+                  <path class="vert" d="M10 2V18" />
+                </svg>
+              </summary>
+              <ul class="entries">
+                {episodes.map((w) => (
+                  <li>
+                    <a class="entry" href={target(w.path)} hreflang="zh-CN">
+                      <span class="hint">
+                        <span lang="zh-CN">{w.series}</span>
+                        <span>{en ? 'Ep. ' + w.num : issue(w.num)}</span>
+                      </span>
+                      <span lang="zh-CN" class="subject">
+                        <Title text={w.title} />
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </section>
+      )}
+      <section class="guide-list" id="guides" aria-labelledby="guides-title" tabindex="-1">
+        <h2 id="guides-title">{caption}</h2>
+        <ul>
+          {guides.map((pair) => {
+            const g = en ? pair.en : pair.zh,
+              other = en ? pair.zh : pair.en;
+            if (!g) return null;
+            return (
+              <li class="row">
+                <a target="_blank" rel="noopener noreferrer" class="game" href={g.url} hreflang={locale}>
+                  <span lang={/\p{Script=Han}/u.test(g.name) ? 'zh-CN' : 'en'}>{g.name}</span>
+                  <span class="version" lang={/\p{Script=Han}/u.test(g.version) ? 'zh-CN' : 'en'}>
+                    {g.version}
+                  </span>
+                </a>
+                {other ? (
+                  <a
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="alt"
+                    href={other.url}
+                    lang={alt}
+                    hreflang={alt}
+                    aria-label={other.name + ' · ' + label + ' · ' + other.version}
+                  >
+                    <span>
+                      {label}
+                      <Arrow />
+                    </span>
+                    {other.version !== g.version && <small>{other.version}</small>}
+                  </a>
+                ) : (
+                  <span class="mono">仅中文</span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    </main>
+    <script is:inline>
+      (() => {
+        const list = document.querySelector('#scripts');
+        if (!list) return;
+        const link = document.querySelector('[data-switch]');
+        const sync = () => {
+          link.hash = list.open ? 'scripts' : '';
+        };
+        const restore = () => {
+          if (location.hash === '#scripts') list.open = true;
+          sync();
+        };
+        restore();
+        window.addEventListener('pageshow', restore);
+        window.addEventListener('hashchange', restore);
+        list.addEventListener('toggle', () => {
+          sync();
+          if (!list.open && location.hash !== '#scripts') return;
+          try {
+            history.replaceState(
+              history.state,
+              '',
+              location.href.split('#')[0] + (list.open ? '#scripts' : ''),
+            );
+          } catch {}
+        });
+      })();
+    </script>
+  </body>
+</html>

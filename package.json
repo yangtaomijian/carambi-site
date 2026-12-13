@@ -5,12 +5,18 @@
   "type": "module",
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build",
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/check.mjs",
+    "test:browser": "node scripts/browser.mjs",
+    "cards": "node scripts/social/render.mjs",
     "preview": "astro preview"
   },
   "dependencies": {
     "@fontsource-variable/newsreader": "5.3.0",
     "@fontsource-variable/source-sans-3": "5.3.0",
     "astro": "7.3.5"
+  },
+  "devDependencies": {
+    "playwright": "1.66.0"
   }
 }

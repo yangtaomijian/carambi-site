@@ -1,0 +1,13 @@
+---
+const { text } = Astro.props;
+const i = text.indexOf('：');
+const clauses = i > 0 ? [text.slice(0, i + 1), text.slice(i + 1)] : [text];
+---
+
+{clauses.map((s) => (
+  <span class="clause">
+    {s
+      .split(/(《[A-Za-z]+》|[A-Za-z]+)/g)
+      .map((token, index) => (index % 2 ? <span lang="en">{token}</span> : token))}
+  </span>
+))}

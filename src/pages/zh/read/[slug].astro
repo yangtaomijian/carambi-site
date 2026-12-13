@@ -1,0 +1,230 @@
+---
+import { works, essays, episodes, issue } from '../../../lib/editions.mjs';
+import SiteHead from '../../../components/SiteHead.astro';
+import Arrow from '../../../components/ExternalArrow.astro';
+import Title from '../../../components/Title.astro';
+import '../../../styles/read.css';
+export const getStaticPaths = () => works.map((work) => ({ params: { slug: work.slug }, props: { work } }));
+const { work } = Astro.props;
+const { blocks, title, by, series, originalDate, writtenOn, url, num } = work;
+const toc = blocks.filter((b) => b.level);
+const gapNote = blocks.some((b) => b.gap);
+const siblings = episodes.filter((w) => w.series === series);
+const current = siblings.findIndex((w) => w.slug === work.slug);
+const neighbors = siblings.filter((_, i) => Math.abs(current - i) === 1);
+const context = series
+  ? essays.flatMap((essay) =>
+      essay.blocks
+        .filter((b) => b.level && b.text === series + '系列')
+        .map((b) => ({ path: essay.path + '#' + b.id, title: essay.title, heading: b.text })),
+    )
+  : [];
+const alph = /(——|……|[A-Za-z][A-Za-z0-9'-]*|\p{Script=Han}{3}[。！？]$)/gu;
+const play = (s: number) => url + '?t=' + s;
+const back = series ? '/zh/#scripts' : '/zh/';
+const label = series ? '视频文字稿' : '首页';
+const date = writtenOn?.split('-').map(Number);
+---
+
+<!doctype html>
+<html lang="zh-CN" id="top">
+  <head>
+    <SiteHead locale="zh-CN" work={work} />
+  </head>
+  <body class={series ? 'video' : 'personal'}>
+    <a class="skip" href="#text">
+      跳到正文
+    </a>
+    <main>
+      <header class="mast">
+        <a class="brand" lang="en" href="/zh/" aria-label="Carambi · 首页">
+          Carambi
+        </a>
+        <div class="tools">
+          {series && (
+            <a class="return" href={back}>
+              {label}
+            </a>
+          )}
+          <button class="tone" hidden aria-label="切换明暗" title="切换明暗">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="8.5" />
+              <path d="M12 3.5a8.5 8.5 0 1 1 0 17Z" fill="currentColor" />
+            </svg>
+          </button>
+          <details class="toc">
+            <summary>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 5h18M3 12h18M3 19h12" />
+              </svg>
+              目录
+            </summary>
+            <nav aria-label="文章目录">
+              {toc.map((t) => (
+                <a class={'l' + t.level} href={'#' + t.id}>
+                  {t.stamp && <span class="clock">{t.stamp}</span>}
+                  <span>{t.text}</span>
+                </a>
+              ))}
+            </nav>
+          </details>
+        </div>
+      </header>
+      <article aria-labelledby="heading">
+        {series ? (
+          <header class="intro">
+            <div class="series-line">
+              <span>{series}</span>
+              <span>{issue(num)}</span>
+              <span>视频文字稿</span>
+            </div>
+            <h1 id="heading">
+              <Title text={title} />
+            </h1>
+            <div class="credit">
+              <span class="by">{by}</span>
+              <span class="video-date">
+                原片发布于 <time datetime={originalDate}>{originalDate.replaceAll('-', '.')}</time>
+              </span>
+              <a href={url} class="source" target="_blank" rel="noopener noreferrer">
+                在哔哩哔哩看原片
+                <Arrow />
+              </a>
+            </div>
+            {gapNote && <p class="scope">本页仅收录主旁白。角色对白及原作叙述请见原片。</p>}
+          </header>
+        ) : (
+          <header class="title">
+            <h1 id="heading">{title}</h1>
+            <div class="byline">
+              <span class="by">{by}</span>
+              <time datetime={writtenOn}>
+                写于 {date[0]} 年 {date[1]} 月 {date[2]} 日
+              </time>
+            </div>
+          </header>
+        )}
+        <div id="text" tabindex="-1">
+          {blocks.map(({ level, id, text, stamp, at, gap }) => {
+            const Tag = level === 2 ? 'h2' : level === 3 ? 'h3' : 'p';
+            return (
+              <>
+                <Tag id={id} tabindex={level ? -1 : undefined} class={series && level ? 'chapter' : undefined}>
+                  <span class="words">
+                    {text
+                      .split(alph)
+                      .map((s, i) =>
+                        i % 2 ? (
+                          /^[a-z]/i.test(s) ? (
+                            <span lang="en">{s}</span>
+                          ) : (
+                            <span class={/^(——|……)$/.test(s) ? 'together' : 'tail'}>{s}</span>
+                          )
+                        ) : (
+                          s
+                        ),
+                      )}
+                  </span>
+                  {stamp && (
+                    <a
+                      href={play(at)}
+                      aria-label={'在原片打开 ' + stamp + ' ' + text}
+                      title="前往原片对应章节"
+                      class="moment"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {stamp}
+                      <Arrow />
+                    </a>
+                  )}
+                </Tag>
+                {gap && (
+                  <aside class="cutaway">
+                    <a href={play(gap.st)} target="_blank" rel="noopener noreferrer">
+                      <span class="clip-label">原片{gap.label}</span>
+                      <span class="clip-time">
+                        {gap.stamp}
+                        <Arrow />
+                      </span>
+                    </a>
+                  </aside>
+                )}
+              </>
+            );
+          })}
+        </div>
+      </article>
+      {(neighbors.length > 0 || context.length > 0) && (
+        <nav class="companion" aria-label="相关作品">
+          {neighbors.map((other) => (
+            <a href={other.path} data-reading>
+              <span class="hint">
+                {series}　{other.num < num ? '上一期' : '下一期'}
+              </span>
+              <span class="subject">
+                <Title text={other.title} />
+              </span>
+              <svg class="go" aria-hidden="true" viewBox="0 0 32 22">
+                <path d="M0 11H30M21 2L30 11 21 20" />
+              </svg>
+            </a>
+          ))}
+          {context.map((item) => (
+            <a href={item.path} class="context" data-reading>
+              《{item.title}》<span>{item.heading} →</span>
+            </a>
+          ))}
+        </nav>
+      )}
+      <footer>
+        <a class="return" href={back}>
+          <span aria-hidden="true">←</span> <span class="back">{label}</span>
+        </a>
+        <a href="#top">
+          回到篇首 <span aria-hidden="true">↑</span>
+        </a>
+      </footer>
+    </main>
+    <script is:inline>
+      (() => {
+        const root = document.documentElement;
+        const tone = document.querySelector('.tone');
+        const menu = document.querySelector('.toc');
+        const brand = document.querySelector('.brand');
+        const dark = () =>
+          root.dataset.tone ? root.dataset.tone === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+        tone.hidden = false;
+        tone.onclick = () => {
+          root.dataset.tone = dark() ? 'light' : 'dark';
+          try {
+            localStorage.setItem('carambi-tone', root.dataset.tone);
+          } catch {}
+        };
+        if (new URLSearchParams(location.search).get('from') === 'en') {
+          brand.href = '/';
+          brand.setAttribute('aria-label', 'Carambi · English home');
+          for (const a of document.querySelectorAll('.return')) {
+            const name = a.querySelector('.back') || a;
+            name.lang = 'en';
+            name.textContent = a.hash ? 'Video transcripts' : 'English home';
+            a.href = '/' + a.hash;
+          }
+          for (const a of document.querySelectorAll('[data-reading]')) a.search = '?from=en';
+        }
+        document.addEventListener('click', (event) => {
+          if (!menu.contains(event.target) || event.target.closest('nav a')) menu.open = false;
+        });
+        document.addEventListener('focusin', (event) => {
+          if (!menu.contains(event.target)) menu.open = false;
+        });
+        document.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape' && menu.open) {
+            menu.open = false;
+            menu.querySelector('summary').focus({ preventScroll: true });
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>

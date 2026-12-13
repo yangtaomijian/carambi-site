@@ -1,0 +1,58 @@
+[
+  {
+    "zh": {
+      "name": "Demons Within",
+      "version": "Public 15.0",
+      "url": "https://demons-within.carambi.com/"
+    },
+    "en": {
+      "name": "Demons Within",
+      "version": "Public 15.0",
+      "url": "https://demons-within.carambi.com/en/"
+    }
+  },
+  {
+    "zh": {
+      "name": "Password",
+      "version": "Build 0.85",
+      "url": "https://password.carambi.com/"
+    },
+    "en": {
+      "name": "Password",
+      "version": "Build 0.85",
+      "url": "https://password.carambi.com/en/"
+    }
+  },
+  {
+    "zh": {
+      "name": "Killigan’s Treasure",
+      "version": "Public v0.58c",
+      "url": "https://killigans-treasure.carambi.com/"
+    },
+    "en": {
+      "name": "Killigan’s Treasure",
+      "version": "Public v0.58c",
+      "url": "https://killigans-treasure.carambi.com/en/"
+    }
+  },
+  {
+    "zh": {
+      "name": "兽劳动",
+      "version": "1.3.1",
+      "url": "https://jurodo.carambi.com/"
+    },
+    "en": null
+  },
+  {
+    "zh": {
+      "name": "我的艾瑟瑞尔时光",
+      "version": "全汉化版",
+      "url": "https://etheria.carambi.com/"
+    },
+    "en": {
+      "name": "My Time at Etheria",
+      "version": "Official FINAL",
+      "url": "https://etheria.carambi.com/en/"
+    }
+  }
+]
