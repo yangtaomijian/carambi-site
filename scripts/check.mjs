@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { checkSource, assets, files } from './boundary.mjs';
-import { works, published, fonts, fontRoot } from '../src/lib/editions.mjs';
+import { works, published, fonts, fontRoot, digest } from '../src/lib/editions.mjs';
+import { cardPath, cardAlt } from '../src/lib/share.mjs';
 
 checkSource();
+const cards = works.map(cardPath);
+assert.equal(new Set(cards).size, works.length);
+for (const path of cards) assert.match(path, /^social\/works\/[a-z0-9-]+-[0-9a-f]{12}\.png$/);
 const origin = 'https://carambi.com';
 const dir = 'dist';
 const bytes = (p) => readFileSync(dir + '/' + p);
@@ -26,6 +30,7 @@ const latin = ['newsreader-latin-standard-normal', 'source-sans-3-latin-wght-nor
 const expected = [
   ...pages.map(pageFor),
   ...assets,
+  ...cards,
   'robots.txt',
   'sitemap.xml',
   ...fonts.map((f) => 'fonts/' + f),
@@ -34,7 +39,7 @@ const expected = [
 assert.deepEqual(rendered, expected, 'Unexpected or missing Pages file');
 for (const f of assets) assert.deepEqual(bytes(f), readFileSync('public/' + f));
 for (const f of fonts) assert.deepEqual(bytes('fonts/' + f), readFileSync(fontRoot + '/' + f));
-for (const f of ['social/carambi-en.png', 'social/carambi-zh.png']) {
+for (const f of ['social/carambi-en.png', 'social/carambi-zh.png', ...cards]) {
   const png = bytes(f);
   assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
   assert.equal(png.readUInt32BE(16), 1200);
@@ -63,6 +68,7 @@ for (const w of works)
     allowedExternal.add(w.url);
     for (const b of w.blocks) if (b.level || b.gap) allowedExternal.add(w.url + '?t=' + (b.at ?? b.gap.st));
   }
+const icon = '/favicon.svg?v=' + digest(bytes('favicon.svg')).slice(0, 12);
 const anchors = new Map();
 for (const path of pages) {
   const doc = html(pageFor(path));
@@ -76,6 +82,8 @@ for (const path of pages) {
   const w = works.find((item) => item.path === path);
   const missing = path === '/404.html';
   const en = path === '/' || missing;
+  assert.equal((doc.match(/rel="icon"/g) || []).length, 1);
+  assert(doc.includes('rel="icon" type="image/svg+xml" href="' + icon + '"'));
   assert(doc.includes('lang="' + (en ? 'en' : 'zh-CN') + '"'));
   assert.equal((doc.match(/<h1\b/g) || []).length, 1);
   assert(
@@ -90,7 +98,25 @@ for (const path of pages) {
     assert(doc.includes('rel="canonical" href="' + origin + path + '"'));
     assert(doc.includes('property="og:url" content="' + origin + path + '"'));
     assert(doc.includes('name="twitter:card" content="summary_large_image"'));
-    const card = origin + '/social/carambi-' + (en ? 'en' : 'zh') + '.png';
+    for (const [key, value] of [
+      ['width', 1200],
+      ['height', 630],
+      ['type', 'image/png'],
+    ]) {
+      assert(doc.includes('property="og:image:' + key + '" content="' + value + '"'));
+    }
+    const card = w ? origin + '/' + cardPath(w) : origin + '/social/carambi-' + (en ? 'en' : 'zh') + '.png';
+    if (w) {
+      assert(cardAlt(w).includes(w.title) && cardAlt(w).includes(w.by));
+    }
+    for (const key of [
+      'property="og:image"',
+      'name="twitter:image"',
+      'property="og:image:alt"',
+      'name="twitter:image:alt"',
+    ]) {
+      assert.equal(doc.split(key).length, 2, 'Missing or duplicate ' + key);
+    }
     assert(
       doc.includes('property="og:image" content="' + card + '"') &&
         doc.includes('name="twitter:image" content="' + card + '"'),
@@ -99,6 +125,7 @@ for (const path of pages) {
   assert.equal((doc.match(/rel="alternate"/g) || []).length, w || missing ? 0 : 3);
   if (w) {
     const data = JSON.parse(doc.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1]);
+    assert.equal(data.image, origin + '/' + cardPath(w));
     assert.equal(data.headline, w.title);
     assert.equal(data.author.name, w.by);
     assert.equal(data.mainEntityOfPage, origin + path);

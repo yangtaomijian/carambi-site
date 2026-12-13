@@ -13,6 +13,12 @@ npm ci
 npm run dev
 ```
 
-Astro builds the static site with `npm run build`. Run `npm run preview` to view the build locally.
+The static build uses Chromium to make a sharing image for each essay and transcript. Install the browser once after installing dependencies.
+
+```sh
+npx --no-install playwright install --only-shell chromium
+npm run build
+npm run preview
+```
 
 [Design guide](design.md) · [Maintenance](docs/maintenance.md)

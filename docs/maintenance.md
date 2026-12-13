@@ -7,6 +7,8 @@ Carambi is a static Astro site deployed at the root of `https://carambi.com/`. T
 - `src/pages/index.astro` and `src/pages/zh/index.astro` render the shared `Home.astro` component at `/` and `/zh/`. Keep the homepage anchors `#hero-title`, `#about`, `#about-title`, `#guides` and `#guides-title` stable. The `#scripts` fragment opens video transcripts.
 - `src/pages/zh/read/[slug].astro` generates one page per text at `/zh/read/<slug>/`. Both homepages link to the same text. The optional `?from=en` selects the return language. It stays out of canonical URLs.
 - `SiteHead.astro` provides metadata and restores the saved theme before the page renders. `ThemeToggle.astro` supplies the button and icon. The `carambi-tone` storage key holds `light` or `dark`. With no saved value the page follows the system. Clearing the key and reloading restores that behaviour.
+- `src/styles/home.css` shares the grid measurements with the dark desktop background. At 820 CSS pixels and below the guide section carries its own background. Check both sides of that breakpoint with the transcript list open. Keep the dark theme colour in `SiteHead.astro` in sync with the top of each page.
+- `public/favicon.svg` responds to the browser’s preferred colour scheme. Each page links to `/favicon.svg` with a version derived from the SVG bytes. After a change, check the new version in the built HTML and the icon on light and dark tab bars. A pinned tab may keep its own cached copy.
 - `src/pages/404.astro` has links to both homepages. The crawler policy lives in `src/data/robots.txt`. The generated sitemap includes the two homepages and all published texts.
 
 ## Update a guide
@@ -34,7 +36,7 @@ Add the slug, SHA-256 digest of the JSON file and web publication date to `conte
 shasum -a 256 content/beginning.json
 ```
 
-The manifest drives the homepages, reading routes, related links and sitemap. Within a series the episode number determines reading order.
+The manifest drives the homepages, reading routes, related links, sharing images and sitemap. Within a series the episode number determines reading order.
 
 ## Fonts and sharing
 
@@ -48,7 +50,11 @@ python3 -m venv /tmp/carambi-fonts
 
 The generator checks source hashes and character coverage. It uses cached or downloaded fonts unless given local files through `--source` for LXGW WenKai Regular v1.522 and `--serif` for Noto Serif SC. The italic wordmark has its own subset. Newsreader and Source Sans 3 ship with the locked npm packages. Font licences are in `public/fonts/`.
 
-Run `npm run cards` with Chromium installed to regenerate the two 1200 × 630 images in `public/social/` after changing the wordmark, engraving, signature or site URLs.
+Run `npm run cards` with Chromium installed to regenerate the two homepage images in `public/social/` after changing the wordmark, engraving, signature or site URLs. Adding a text leaves those images alone.
+
+The Astro build runs `scripts/social/work.mjs` after rendering the pages. Chromium loads local fonts and the engraving offline. The renderer fits the original title in up to three lines and stops if it cannot fit the full title or credit. Check the indicated text, font coverage and `scripts/social/work.css` if that happens.
+
+Each text gets a PNG in `dist/social/works/`. The slug and a digest of the title, author, caption and template version form the filename. Increase `templateVersion` in `src/lib/share.mjs` when the visual template, engraving or type changes. The Open Graph, Twitter and Article image URLs must all resolve to the same file. Check the built PNG and its alternative text with `npm run preview`. External services can cache earlier previews.
 
 ## Build and test
 
@@ -56,9 +62,9 @@ Use Node.js 24 and a clean checkout. For the development server run `npm run dev
 
 ```sh
 npm ci
+npx --no-install playwright install --only-shell chromium webkit
 npm run build
 npm test
-npx --no-install playwright install --only-shell chromium webkit
 npm run test:browser
 npm run preview
 ```
@@ -66,5 +72,7 @@ npm run preview
 The build checks source paths, fonts, metadata, internal links and generated files. `npm test` repeats the static checks against `dist/`. Browser tests cover responsive layout, language-specific guide destinations, theme persistence, keyboard controls, chapters and browser history.
 
 `scripts/files.json` lists site source files. Update it when adding or removing a component or another source file. Text filenames come from the publication manifest. Static assets are listed in `scripts/boundary.mjs`. Stray files in the source tree, including Finder metadata, can cause a build failure.
+
+The Arena Heat translation script is served directly at [its existing URL](https://carambi.com/userscripts/arena-heat-zh.user.js). The build verifies its digest and checks that the published bytes match the file in `public/userscripts/`.
 
 The [Pages workflow](../.github/workflows/deploy.yml) builds on pushes to `main` and supports manual runs. It tests the generated site and uploads only `dist/`. Deployment runs from `main`. The custom domain is configured in GitHub Pages.

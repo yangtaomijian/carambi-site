@@ -1,12 +1,16 @@
 ---
-import { essays, episodes, issue } from '../lib/editions.mjs';
+import { readFileSync } from 'node:fs';
+import { digest, essays, episodes, issue } from '../lib/editions.mjs';
+import { cardPath, cardAlt } from '../lib/share.mjs';
 import '../styles/fonts.css';
 const { locale, work, missing = false } = Astro.props;
 const en = locale === 'en',
   home = !work && !missing;
 const site = Astro.site!;
+const favicon = '/favicon.svg?v=' + digest(readFileSync('public/favicon.svg')).slice(0, 12);
 const canonical = new URL(work?.path || (en ? '/' : '/zh/'), site).href;
-const image = new URL('/social/carambi-' + (en ? 'en' : 'zh') + '.png', site).href;
+const image = new URL(work ? '/' + cardPath(work) : '/social/carambi-' + (en ? 'en' : 'zh') + '.png', site)
+  .href;
 const writing = [
   essays.length && (en ? 'essays' : '文章'),
   episodes.length && (en ? 'video transcripts' : '视频文字稿'),
@@ -15,7 +19,7 @@ const guides = en ? 'Guides for furry visual novels and related games' : '兽人
 const title = missing
   ? 'Page not found · Carambi'
   : work
-    ? work.title + ' · 杨桃 · Carambi'
+    ? work.title + ' · ' + work.by + ' · Carambi'
     : en
       ? 'Carambi · 杨桃'
       : '杨桃 · Carambi';
@@ -31,7 +35,7 @@ const description = work
       : en
         ? '.'
         : '。');
-const imageAlt = 'Carambi · 杨桃';
+const imageAlt = work ? cardAlt(work) : 'Carambi · 杨桃';
 const article = work
   ? {
       '@context': 'https://schema.org',
@@ -52,7 +56,7 @@ const article = work
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="color-scheme" content="light dark" />
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fbf9f3" />
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#201e1c" />
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content={home ? '#262320' : '#201e1c'} />
 <script is:inline>
   (() => {
     const root = document.documentElement;
@@ -113,7 +117,7 @@ const article = work
   }
 </style>
 <title>{title}</title>
-<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="icon" type="image/svg+xml" href={favicon} />
 <link rel="preload" href="/fonts/carambi.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
 {!missing && (
   <link

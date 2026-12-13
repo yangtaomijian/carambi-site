@@ -6,15 +6,21 @@ The italic Carambi wordmark and the signature 杨桃 appear together in both lan
 
 | Colour | Light | Dark |
 | --- | --- | --- |
-| Paper | `#fbf9f3` | `#201e1c` |
+| Homepage · identity and writing | `#fbf9f3` | `#262320` |
+| Homepage · guides | `#fbf9f3` | `#191816` |
+| Reading pages | `#fbf9f3` | `#201e1c` |
 | Text | `#25231f` | `#e9e4da` |
 | Accent | `#a13822` | `#f59579` |
 
 The accent connects the wordmark and engraving with the essay title, chapter headings and links. Fine rules separate entries.
 
+The tab icon uses a transparent silhouette of the whole fruit. A leaf and two open furrows keep it legible at 16 pixels. It follows the browser colour scheme. The complete engraving belongs on the homepage and sharing images.
+
 ## Homepage · 印记
 
 The left column holds the wordmark, signature, links, engraving and writing. Guides occupy the right column. The page grows to 1140 CSS pixels. At 820 pixels and below, the engraving sits beside the identity and the writing comes before the guides.
+
+In light mode both columns share one sheet of warm white. In dark mode a change of background falls in the gutter and continues to the bottom of the page. On small screens the darker field starts just above the guide heading and reaches both edges. The two sections grow independently. Leave the space below the shorter section open.
 
 Essays link directly by title. Video transcripts share a disclosure that shows the available series and number of texts. Opening it reveals each series, episode and original title. The guide list stays in place on desktop and moves down on narrow screens. Returning from a transcript reopens the list. Empty sections disappear.
 
@@ -29,6 +35,12 @@ The reading column is at most 48 em wide. Body text ranges from 18 to 20 CSS pix
 Newsreader sets the italic wordmark and the upright English game titles. Noto Serif SC sets Chinese essay titles on the homepage. Controls use Source Sans 3 and system sans fonts. The reading face pairs LXGW WenKai with Georgia. Numerals use Charter or Times New Roman when available, with Newsreader as the fallback.
 
 An essay shows its writing date beside the author. A transcript gives the series, episode, author and original video date. The contents menu stays within the text. Timestamps lead to the original video, including passages where the narration relies on dialogue. The end of a transcript may link to neighbouring episodes and a related essay section.
+
+## Sharing images
+
+The two homepages use the wordmark, signature, engraving and the address for that language. Each essay and transcript has its own 1200 × 630 image. The wordmark and engraving sit above the original title on warm white. The signature and form of the work sit below it. Transcripts include the series and episode.
+
+Keep the book title marks with the enclosed words and avoid splitting English words. Prefer breaks after a full-width colon or comma. A short title can occupy one line. Longer titles have up to three lines, with space between the title, the engraving and the credit. Always show the complete title and author.
 
 ## Appearance and navigation
 

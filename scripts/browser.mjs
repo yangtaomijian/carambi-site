@@ -2,6 +2,7 @@ import { chromium, webkit } from 'playwright';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { works, episodes } from '../src/lib/editions.mjs';
+import { cardAlt } from '../src/lib/share.mjs';
 import { serve } from './serve.mjs';
 
 const guides = JSON.parse(readFileSync('src/data/guides.json'));
@@ -15,6 +16,32 @@ const size = (width) => ({ width, height: width === 320 ? 640 : width <= 430 ? 8
 const homes = ['/', '/zh/'];
 const pages = [...homes, ...works.map((w) => w.path), '/404.html'];
 const series = episodes.length > 0;
+const paperFor = (tone, home) =>
+  tone === 'light' ? 'rgb(251, 249, 243)' : home ? 'rgb(38, 35, 32)' : 'rgb(32, 30, 28)';
+
+async function checkPaper(p, tone, home) {
+  const actual = await p.evaluate(() => {
+    const root = getComputedStyle(document.documentElement);
+    const guide = document.querySelector('.guide-list');
+    const layer = guide && getComputedStyle(guide, '::before');
+    return {
+      paper: root.backgroundColor,
+      surface: innerWidth > 820 ? root.backgroundImage : layer?.borderImageSource,
+      top: guide && guide.getBoundingClientRect().top + parseFloat(layer.top),
+      end: document.querySelector('.writing')?.getBoundingClientRect().bottom,
+      colors: [...document.querySelectorAll('meta[name="theme-color"]')].map((n) => n.content),
+    };
+  });
+  assert.equal(actual.paper, paperFor(tone, home));
+  const color = tone === 'light' ? '#fbf9f3' : home ? '#262320' : '#201e1c';
+  assert.deepEqual(actual.colors, [color, color]);
+  if (home) {
+    if (tone === 'dark') assert(actual.surface.includes('rgb(25, 24, 22)'), 'Guide background missing');
+    else assert.equal(actual.surface, 'none');
+    if (p.viewportSize().width <= 820 && actual.end)
+      assert(actual.top > actual.end, 'Guide background overlaps writing');
+  }
+}
 
 async function run(engine) {
   const browser = await engine.launch();
@@ -132,13 +159,18 @@ async function run(engine) {
     };
     for (const path of pages) {
       await go(path);
+      const work = works.find((w) => w.path === path);
+      if (path !== '/404.html') {
+        const alt = work ? cardAlt(work) : 'Carambi · 杨桃';
+        for (const tag of ['property="og:image:alt"', 'name="twitter:image:alt"'])
+          assert.equal(await p.locator('meta[' + tag + ']').getAttribute('content'), alt);
+      }
       for (const width of [320, 390, 720, 820, 821, 1024, 1440]) {
         await p.setViewportSize(size(width));
         for (const tone of ['light', 'dark']) {
           await p.emulateMedia({ colorScheme: tone });
           await check(path + ' ' + width + ' ' + tone);
-          const bg = await p.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
-          assert.equal(bg, tone === 'dark' ? 'rgb(32, 30, 28)' : 'rgb(251, 249, 243)');
+          await checkPaper(p, tone, homes.includes(path));
           count.layouts++;
         }
         if ([320, 390, 720].includes(width)) {
@@ -193,15 +225,19 @@ async function run(engine) {
           const pos = await p
             .locator('.row')
             .first()
-            .evaluate((el) => el.offsetTop);
+            .evaluate((el) => el.getBoundingClientRect().top + scrollY);
           await p.focus('#scripts summary');
           await p.keyboard.press('Enter');
           await p.waitForURL(origin + home + '#scripts');
           await check('open ' + home + ' ' + width);
+          await p.emulateMedia({ colorScheme: 'dark' });
+          await waitForLayout(p);
+          await checkPaper(p, 'dark', true);
+          await p.emulateMedia({ colorScheme: 'light' });
           const newY = await p
             .locator('.row')
             .first()
-            .evaluate((el) => el.offsetTop);
+            .evaluate((el) => el.getBoundingClientRect().top + scrollY);
           assert(width > 820 ? pos === newY : newY > pos);
           await click('[data-switch]', pair + '#scripts');
           assert(await details.evaluate((n) => n.open));
@@ -325,11 +361,12 @@ async function run(engine) {
     const expectTone = async (tone, stored, first = false) => {
       await waitForLayout(p);
       const dark = tone === 'dark';
-      const paper = dark ? 'rgb(32, 30, 28)' : 'rgb(251, 249, 243)';
+      const home = homes.includes(new URL(p.url()).pathname);
+      const paper = paperFor(tone, home);
       assert.equal(await p.locator('html').getAttribute('data-tone'), stored);
       assert.equal(await p.evaluate(() => localStorage.getItem('carambi-tone')), stored);
       assert.equal(await p.locator('.tone').getAttribute('aria-pressed'), String(dark));
-      assert.equal(await p.evaluate(() => getComputedStyle(document.documentElement).backgroundColor), paper);
+      await checkPaper(p, tone, home);
       assert.equal(await p.locator('meta[name="color-scheme"]').getAttribute('content'), tone);
       if (first) assert.equal(await p.evaluate(() => window.firstPaper), paper, 'First frame theme');
     };

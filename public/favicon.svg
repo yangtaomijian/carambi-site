@@ -1,4 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" fill="#fbf9f3"/>
-  <path d="M47 18a21 21 0 1 0 0 28" fill="none" stroke="#a13822" stroke-width="7" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="#a13822">
+<style>@media(prefers-color-scheme:dark){svg{fill:#f59579}}</style>
+<path d="M37 10 Q41 5 48 3 Q52 2 52 6 L44 10 Q40 12 40 16 L35 15Z"/>
+<path d="M39 12 C24 7 6 25 7 43 Q7 50 12 53 C11 34 28 14 39 12Z
+ M39 12 C16 26 12 52 18 57 Q20 59 24 59 C23 44 30 23 39 12Z
+ M40 12 C33 32 26 51 29 60 C42 62 55 51 56 35 Q58 19 40 12Z"/>
+<path d="M40 10 Q23 15 16 3 Q31 0 40 10Z"/>
 </svg>
