@@ -89,7 +89,7 @@ async function run(engine) {
           const r = rect(n);
           if (r.width && (r.right > innerWidth + 1 || r.left < -1)) errors.push('edge ' + n.className);
         }
-        if ([...document.fonts].some((f) => f.status === 'error')) errors.push('font error');
+        for (const face of document.fonts) if (face.status === 'error') errors.push('font error ' + face.family);
         if (
           document.querySelector('.word,.brand') &&
           ![...document.fonts].some((f) => f.family === 'News' && f.style === 'italic' && f.status === 'loaded')
@@ -254,6 +254,26 @@ async function run(engine) {
       }
     }
     if (works.length) {
+      // Readers may have neither of the preferred local numeral fonts.
+      await p.setViewportSize(size(320));
+      const reading = origin + works[0].path;
+      const noLocalFonts = async (route) => {
+        const response = await route.fetch();
+        const body = (await response.text()).replace(/local\([^)]*\)/g, 'local("Carambi Missing Test Font")');
+        await route.fulfill({ response, body });
+      };
+      await p.route(reading, noLocalFonts);
+      await go('/zh/');
+      await go(works[0].path);
+      await check('no local numeral fonts');
+      assert(
+        await p.evaluate(async () =>
+          (await document.fonts.load('20px Figures', '0123456789')).some((face) => face.status === 'loaded'),
+        ),
+      );
+      await p.unroute(reading, noLocalFonts);
+      await p.setViewportSize(size(1440));
+
       await go('/zh/');
       await go(works[0].path);
       await p.click('.tone');

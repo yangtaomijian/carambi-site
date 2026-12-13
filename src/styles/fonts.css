@@ -19,6 +19,10 @@
 }
 @font-face {
   font-family: Figures;
-  src: local('Charter Roman'), local('Times New Roman');
+  src:
+    local('Charter Roman'),
+    local('Times New Roman'),
+    url('@fontsource-variable/newsreader/files/newsreader-latin-standard-normal.woff2');
+  font-display: swap;
   unicode-range: U+0030-0039;
 }
