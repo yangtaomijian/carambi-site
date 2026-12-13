@@ -45,7 +45,10 @@ assert.deepEqual(
   [...html('sitemap.xml').matchAll(/<loc>([^<]*)<\/loc>/g)].map((x) => x[1]),
   ['/', '/zh/', ...published.map((w) => w.path)].map((p) => origin + p),
 );
-const allowedExternal = new Set(['https://space.bilibili.com/348946100/', 'https://github.com/yangtaomijian']);
+const allowedExternal = new Set([
+  'https://space.bilibili.com/348946100/',
+  'https://github.com/yangtaomijian',
+]);
 const guides = JSON.parse(readFileSync('src/data/guides.json'));
 for (const g of guides)
   for (const item of [g.zh, g.en])
@@ -114,6 +117,13 @@ for (const path of pages) {
       ['x-default', '/'],
     ])
       assert(doc.includes('hreflang="' + language + '" href="' + origin + to + '"'));
+    const editions = guides.map((g) => (en ? g.en : g.zh)).filter(Boolean);
+    assert.equal(editions.length, en ? 4 : 5);
+    assert.deepEqual(
+      [...doc.matchAll(/<a\b[^>]*?\shref="(https:\/\/[a-z-]+\.carambi\.com\/[^"]*)"/g)].map((m) => m[1]),
+      editions.map((g) => g.url),
+      'Unexpected guide destinations on ' + path,
+    );
     for (const item of works) assert(doc.includes('href="' + item.path + (en ? '?from=en' : '') + '"'));
   }
   for (const match of doc.matchAll(/<a\b[^>]*?\shref="([^"]*)"[^>]*>/g)) {

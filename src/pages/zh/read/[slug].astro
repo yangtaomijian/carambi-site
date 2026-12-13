@@ -1,5 +1,6 @@
 ---
 import { works, essays, episodes, issue } from '../../../lib/editions.mjs';
+import ThemeToggle from '../../../components/ThemeToggle.astro';
 import SiteHead from '../../../components/SiteHead.astro';
 import Arrow from '../../../components/ExternalArrow.astro';
 import Title from '../../../components/Title.astro';
@@ -46,12 +47,7 @@ const date = writtenOn?.split('-').map(Number);
               {label}
             </a>
           )}
-          <button class="tone" hidden aria-label="切换明暗" title="切换明暗">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="12" r="8.5" />
-              <path d="M12 3.5a8.5 8.5 0 1 1 0 17Z" fill="currentColor" />
-            </svg>
-          </button>
+          <ThemeToggle locale="zh-CN" />
           <details class="toc">
             <summary>
               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -188,19 +184,8 @@ const date = writtenOn?.split('-').map(Number);
     </main>
     <script is:inline>
       (() => {
-        const root = document.documentElement;
-        const tone = document.querySelector('.tone');
         const menu = document.querySelector('.toc');
         const brand = document.querySelector('.brand');
-        const dark = () =>
-          root.dataset.tone ? root.dataset.tone === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-        tone.hidden = false;
-        tone.onclick = () => {
-          root.dataset.tone = dark() ? 'light' : 'dark';
-          try {
-            localStorage.setItem('carambi-tone', root.dataset.tone);
-          } catch {}
-        };
         if (new URLSearchParams(location.search).get('from') === 'en') {
           brand.href = '/';
           brand.setAttribute('aria-label', 'Carambi · English home');

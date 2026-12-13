@@ -1,5 +1,6 @@
 ---
 import SiteHead from './SiteHead.astro';
+import ThemeToggle from './ThemeToggle.astro';
 import Arrow from './ExternalArrow.astro';
 import Title from './Title.astro';
 import imprint from '../fruit.svg?raw';
@@ -44,6 +45,7 @@ const target = (path: string) => path + (en ? '?from=en' : '');
             GitHub
             <Arrow />
           </a>
+          <ThemeToggle locale={locale} />
         </nav>
       </header>
       <div class="fruit" set:html={imprint} />
@@ -121,8 +123,7 @@ const target = (path: string) => path + (en ? '?from=en' : '');
         <h2 id="guides-title">{caption}</h2>
         <ul>
           {guides.map((pair) => {
-            const g = en ? pair.en : pair.zh,
-              other = en ? pair.zh : pair.en;
+            const g = en ? pair.en : pair.zh;
             if (!g) return null;
             return (
               <li class="row">
@@ -132,25 +133,6 @@ const target = (path: string) => path + (en ? '?from=en' : '');
                     {g.version}
                   </span>
                 </a>
-                {other ? (
-                  <a
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="alt"
-                    href={other.url}
-                    lang={alt}
-                    hreflang={alt}
-                    aria-label={other.name + ' · ' + label + ' · ' + other.version}
-                  >
-                    <span>
-                      {label}
-                      <Arrow />
-                    </span>
-                    {other.version !== g.version && <small>{other.version}</small>}
-                  </a>
-                ) : (
-                  <span class="mono">仅中文</span>
-                )}
               </li>
             );
           })}

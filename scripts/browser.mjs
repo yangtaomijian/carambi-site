@@ -27,10 +27,15 @@ async function run(engine) {
     chapters: 0,
     back: 0,
     deep: 0,
+    homeThemes: 0,
   };
   const problems = [];
   try {
-    const ctx = await browser.newContext({ baseURL: origin, serviceWorkers: 'block', reducedMotion: 'reduce' });
+    const ctx = await browser.newContext({
+      baseURL: origin,
+      serviceWorkers: 'block',
+      reducedMotion: 'reduce',
+    });
     await ctx.route('**/*', (route) => {
       if (new URL(route.request().url()).origin === origin) return route.continue();
       problems.push('unexpected outbound request');
@@ -74,12 +79,25 @@ async function run(engine) {
         ]) {
           if (overlap(get(a), get(b))) errors.push(a + ' and ' + b);
         }
+        const theme = get('.links .tone');
+        if (document.querySelector('.links')) {
+          if (!theme || theme.width < 44 || theme.height < 44) errors.push('home theme button');
+          for (const n of document.querySelectorAll('.links a,.fruit,.word,.sign,.guide-list'))
+            if (overlap(theme, rect(n))) errors.push('home theme overlap');
+        }
         for (const row of document.querySelectorAll('.row')) {
-          const title = rect(row.querySelector('.game span')),
-            version = rect(row.querySelector('.version')),
-            alt = rect(row.querySelector('.alt,.mono'));
-          if (overlap(title, version) || overlap(title, alt) || overlap(alt, version))
-            errors.push('game version or language');
+          const title = rect(row.querySelector('.game span'));
+          const version = rect(row.querySelector('.version'));
+          const link = rect(row.querySelector('.game'));
+          if (overlap(title, version)) errors.push('guide name and version');
+          if (link.width < rect(row).width - 1 || link.height < 44) errors.push('guide hit area');
+          if (
+            Math.abs(
+              (version.top >= title.bottom ? version.left : version.right) -
+                (version.top >= title.bottom ? link.left : link.right),
+            ) > 1
+          )
+            errors.push('guide version alignment');
         }
         for (const n of document.querySelectorAll('.chapter'))
           if (overlap(rect(n.firstElementChild), rect(n.lastElementChild))) errors.push('timestamp');
@@ -89,10 +107,13 @@ async function run(engine) {
           const r = rect(n);
           if (r.width && (r.right > innerWidth + 1 || r.left < -1)) errors.push('edge ' + n.className);
         }
-        for (const face of document.fonts) if (face.status === 'error') errors.push('font error ' + face.family);
+        for (const face of document.fonts)
+          if (face.status === 'error') errors.push('font error ' + face.family);
         if (
           document.querySelector('.word,.brand') &&
-          ![...document.fonts].some((f) => f.family === 'News' && f.style === 'italic' && f.status === 'loaded')
+          ![...document.fonts].some(
+            (f) => f.family === 'News' && f.style === 'italic' && f.status === 'loaded',
+          )
         )
           errors.push('wordmark');
         if (
@@ -137,23 +158,31 @@ async function run(engine) {
         const en = home === '/',
           pair = en ? '/zh/' : '/';
         await go(home);
+        const editions = guides.map((g) => (en ? g.en : g.zh)).filter(Boolean);
+        assert.equal(await p.locator('#guides a').count(), en ? 4 : 5);
+        assert.equal(await p.locator('#guides .alt, #guides .mono').count(), 0);
         assert.deepEqual(
-          await p
-            .locator('.row')
-            .evaluateAll((rows) =>
-              rows.map((row) => [
-                row.querySelector('.game').href,
-                row.querySelector('.alt')?.href || '',
-                row.querySelector('.game span').textContent,
-                row.querySelector('.version').textContent,
-              ]),
-            ),
-          guides
-            .filter((g) => !en || g.en)
-            .map((g) => {
-              const a = en ? g.en : g.zh;
-              return [a.url, (en ? g.zh : g.en)?.url || '', a.name, a.version];
+          await p.locator('.row').evaluateAll((rows) =>
+            rows.map((row) => {
+              const link = row.querySelector('.game');
+              return [
+                row.querySelectorAll('a').length,
+                link.href,
+                link.hreflang,
+                link.firstElementChild.textContent,
+                link.querySelector('.version').textContent,
+                row.textContent.replace(/\s/g, ''),
+              ];
             }),
+          ),
+          editions.map((g) => [
+            1,
+            g.url,
+            en ? 'en' : 'zh-CN',
+            g.name,
+            g.version,
+            (g.name + g.version).replace(/\s/g, ''),
+          ]),
         );
         assert.equal(await p.locator('.fruit svg').getAttribute('viewBox'), '0 0 365 290');
         await click('[data-switch]', pair);
@@ -284,6 +313,68 @@ async function run(engine) {
       await go(works[0].path);
       await click('.brand', '/zh/');
       assert.equal(await p.locator('html').getAttribute('data-tone'), 'dark');
+    }
+    // Sample the first frame with content, before waiting for font loading or page readiness.
+    await p.addInitScript(() => {
+      const frame = () => {
+        if (!document.body) return requestAnimationFrame(frame);
+        window.firstPaper = getComputedStyle(document.documentElement).backgroundColor;
+      };
+      requestAnimationFrame(frame);
+    });
+    const expectTone = async (tone, stored, first = false) => {
+      await waitForLayout(p);
+      const dark = tone === 'dark';
+      const paper = dark ? 'rgb(32, 30, 28)' : 'rgb(251, 249, 243)';
+      assert.equal(await p.locator('html').getAttribute('data-tone'), stored);
+      assert.equal(await p.evaluate(() => localStorage.getItem('carambi-tone')), stored);
+      assert.equal(await p.locator('.tone').getAttribute('aria-pressed'), String(dark));
+      assert.equal(await p.evaluate(() => getComputedStyle(document.documentElement).backgroundColor), paper);
+      assert.equal(await p.locator('meta[name="color-scheme"]').getAttribute('content'), tone);
+      if (first) assert.equal(await p.evaluate(() => window.firstPaper), paper, 'First frame theme');
+    };
+    for (const width of [320, 1440]) {
+      await p.setViewportSize(size(width));
+      for (const home of homes) {
+        const pair = home === '/' ? '/zh/' : '/';
+        await p.evaluate(() => localStorage.removeItem('carambi-tone'));
+        await p.emulateMedia({ colorScheme: 'light' });
+        await go(home);
+        await expectTone('light', null, true);
+        await p.emulateMedia({ colorScheme: 'dark' });
+        await expectTone('dark', null);
+        await p.focus('.links .tone');
+        await p.keyboard.press('Enter');
+        await expectTone('light', 'light');
+        assert(
+          await p
+            .locator('.tone')
+            .evaluate((n) => n === document.activeElement && getComputedStyle(n).outlineStyle !== 'none'),
+        );
+        await click('[data-switch]', pair);
+        await expectTone('light', 'light', true);
+        await p.reload();
+        await expectTone('light', 'light', true);
+        await p.focus('.links .tone');
+        await p.keyboard.press('Space');
+        await expectTone('dark', 'dark');
+        await p.goBack();
+        await p.waitForURL(origin + home);
+        await expectTone('dark', 'dark');
+        await p.goForward();
+        await p.waitForURL(origin + pair);
+        await p.emulateMedia({ colorScheme: 'light' });
+        await expectTone('dark', 'dark');
+        if (works.length) {
+          await go(works[0].path);
+          await expectTone('dark', 'dark', true);
+          await p.click('.tone');
+          await p.goBack();
+          await p.waitForURL(origin + pair);
+          await expectTone('light', 'light');
+        }
+        count.homeThemes++;
+      }
     }
     assert.deepEqual(problems, []);
     console.log(JSON.stringify(count));

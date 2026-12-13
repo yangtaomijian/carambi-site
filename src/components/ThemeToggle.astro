@@ -1,0 +1,16 @@
+---
+const en = Astro.props.locale === 'en';
+---
+
+<button
+  type="button"
+  class="tone"
+  hidden
+  aria-label={en ? 'Dark mode' : '深色模式'}
+  title={en ? 'Toggle light and dark mode' : '切换明暗'}
+>
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M12 3.5a8.5 8.5 0 1 1 0 17Z" fill="currentColor" />
+  </svg>
+</button>

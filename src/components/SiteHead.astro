@@ -50,6 +50,55 @@ const article = work
 
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="light dark" />
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#fbf9f3" />
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#201e1c" />
+<script is:inline>
+  (() => {
+    const root = document.documentElement;
+    const system = matchMedia('(prefers-color-scheme: dark)');
+    const scheme = document.querySelector('meta[name="color-scheme"]');
+    const colors = document.querySelectorAll('meta[name="theme-color"]');
+    const paper = { light: colors[0].content, dark: colors[1].content };
+    const key = 'carambi-tone';
+    const current = () => root.dataset.tone || (system.matches ? 'dark' : 'light');
+    let button;
+
+    function render() {
+      const tone = current();
+      scheme.content = tone;
+      for (const color of colors) color.content = paper[tone];
+      button?.setAttribute('aria-pressed', String(tone === 'dark'));
+    }
+    function restore() {
+      try {
+        const saved = localStorage.getItem(key);
+        if (saved === 'light' || saved === 'dark') root.dataset.tone = saved;
+        else delete root.dataset.tone;
+      } catch {}
+      render();
+    }
+
+    // Resolve the stored choice before the first paint, including on history restores.
+    restore();
+    window.addEventListener('pageshow', restore);
+    window.addEventListener('storage', restore);
+    system.addEventListener('change', render);
+    document.addEventListener('DOMContentLoaded', () => {
+      button = document.querySelector('.tone');
+      if (!button) return;
+      button.onclick = () => {
+        root.dataset.tone = current() === 'dark' ? 'light' : 'dark';
+        render();
+        try {
+          localStorage.setItem(key, root.dataset.tone);
+        } catch {}
+      };
+      render();
+      button.hidden = false;
+    });
+  })();
+</script>
 <style is:inline>
   @font-face {
     font-family: Wen;
@@ -64,9 +113,6 @@ const article = work
   }
 </style>
 <title>{title}</title>
-<meta name="color-scheme" content="light dark" />
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#fbf9f3" />
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#201e1c" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 <link rel="preload" href="/fonts/carambi.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
 {!missing && (
@@ -116,15 +162,3 @@ const article = work
     )}
   </>
 )}
-<script is:inline>
-  function syncPaper() {
-    try {
-      const tone = localStorage.getItem('carambi-tone');
-      if (tone === 'dark' || tone === 'light') document.documentElement.dataset.tone = tone;
-      else delete document.documentElement.dataset.tone;
-    } catch {}
-  }
-  syncPaper();
-  window.addEventListener('pageshow', syncPaper);
-  window.addEventListener('storage', syncPaper);
-</script>
