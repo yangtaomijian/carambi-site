@@ -173,7 +173,18 @@ async function run(engine) {
       });
       assert.deepEqual(issues, [], label + ' ' + JSON.stringify(issues));
     };
-    if (works.length) await p.clock.setFixedTime(latest);
+    // A full virtual clock also replaces requestAnimationFrame. Keep real paint
+    // frames for layout and theme checks, including WebKit media-query changes.
+    if (works.length)
+      await p.addInitScript(
+        ({ initial, paths }) => {
+          if (paths.includes(location.pathname))
+            Date.now = () => Number(sessionStorage.getItem('test-publication-time') ?? initial);
+        },
+        { initial: latest, paths: [...homes, catalog] },
+      );
+    const setPublicationTime = (time) =>
+      p.evaluate((value) => sessionStorage.setItem('test-publication-time', String(value)), time);
     for (const path of pages) {
       await go(path);
       const work = works.find((w) => w.path === path);
@@ -297,13 +308,13 @@ async function run(engine) {
           await click('#recent summary', home + '#recent');
           await click('#recent summary', home);
           assert(!(await isOpen()));
-          await p.clock.setFixedTime(latest + 14 * day - 1);
+          await setPublicationTime(latest + 14 * day - 1);
           await go(index);
           assert.equal(
             await p.locator('.fresh:visible').count(),
             current.filter((w) => publication(w) === latest).length,
           );
-          await p.clock.setFixedTime(latest + 14 * day);
+          await setPublicationTime(latest + 14 * day);
           await p.evaluate(() => window.dispatchEvent(new Event('pageshow')));
           assert.equal(await p.locator('.fresh:visible').count(), 0);
           assert.equal(await p.locator('.volume:visible').count(), works.length);
@@ -312,7 +323,7 @@ async function run(engine) {
           assert.equal(new URL(p.url()).hash, '');
           assert.equal(await p.locator('.signal:visible').count(), 0);
           assert.equal(await p.locator('.jump:visible').count(), sections.length);
-          await p.clock.setFixedTime(latest);
+          await setPublicationTime(latest);
           count.updates++;
         }
         if (sections.some((s) => s.id === 'scripts')) {
