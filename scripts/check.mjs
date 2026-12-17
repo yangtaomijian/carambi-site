@@ -182,12 +182,18 @@ for (const path of pages) {
     );
     for (const item of works) assert(doc.includes('href="' + item.path + (en ? '?from=en' : '') + '"'));
   }
+  const citations = w?.relatedVideo
+    ? w.blocks.flatMap((b) => (b.runs || []).filter((r) => r.href).map((r) => r.href))
+    : [];
+  let cited = 0;
   for (const match of doc.matchAll(/<a\b[^>]*?\shref="([^"]*)"[^>]*>/g)) {
     links++;
-    const href = match[1];
+    const citation = match[0].includes(' class="citation"');
+    const href = citation ? match[1].replaceAll('&amp;', '&') : match[1];
+    if (citation) assert.equal(href, citations[cited++], 'Citation differs from the approved text');
     const u = new URL(href, origin + path);
     if (u.origin !== origin) {
-      assert(allowedExternal.has(href), 'Unexpected destination ' + href);
+      assert(citation || allowedExternal.has(href), 'Unexpected destination ' + href);
       assert(match[0].includes('rel="noopener noreferrer"'));
     } else {
       assert(anchors.has(u.pathname), 'Dangling page ' + href);
@@ -195,6 +201,7 @@ for (const path of pages) {
       assert(!u.search || u.search === '?from=en');
     }
   }
+  assert.equal(cited, citations.length, 'Missing citation on ' + path);
 }
 console.log(
   JSON.stringify({

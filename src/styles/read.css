@@ -889,6 +889,49 @@ details:not([open]) > nav {
 .essay .intro:has(.notice) {
   margin-bottom: 1.2em;
 }
+.essay #text a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+}
+.essay #text a:hover {
+  text-decoration-thickness: 2px;
+}
+.essay #text code {
+  font-size: 0.88em;
+}
+.essay #text table {
+  width: 100%;
+  text-align: left;
+  border-collapse: collapse;
+  font-size: 0.92em;
+}
+.essay #text :is(th, td) {
+  padding: 0.5em 0.65em;
+  border-bottom: 1px solid var(--rule);
+  vertical-align: top;
+}
+.essay #text th {
+  background: var(--rail);
+  color: var(--ink);
+}
+.essay #text blockquote {
+  margin-inline: 0;
+  padding-inline-start: 1.1em;
+  border-inline-start: 2px solid var(--accent);
+}
+.essay #text blockquote p + p {
+  margin-top: 0.75em;
+}
+.essay #text [role='doc-footnote'] {
+  padding-top: 0.8em;
+  border-top: 1px solid var(--rule);
+  color: var(--sub);
+  font-size: 0.88em;
+}
+.essay #text [role='doc-backlink'] {
+  margin-inline-end: 0.5em;
+}
 .essay #text h2 {
   line-height: 1.46;
   text-wrap: pretty;

@@ -28,6 +28,56 @@ function time(t, n) {
     'Mismatched chapter timestamp',
   );
 }
+// Research citations are text and reviewed HTTPS destinations, never embedded markup.
+const sources = new Set([
+  'archive.org', 'carambi.com', 'docs.google.com', 'echoproject.itch.io',
+  'fruitz.blog105.fc2.com', 'jerichowo.itch.io', 'new.ciao.jp', 't.me',
+  'web.archive.org', 'www.morenatsugame.com', 'www.neogaf.com', 'www.patreon.com',
+  'www.youtube.com',
+]);
+function runText(run) {
+  if (typeof run === 'string') {
+    assert(run && !/[\u0000-\u001f]/u.test(run));
+    return run;
+  }
+  if ('code' in run) {
+    strictKeys(run, 'code');
+    text(run.code);
+    return run.code;
+  }
+  strictKeys(run, 'label href');
+  text(run.label);
+  text(run.href);
+  const u = new URL(run.href);
+  assert(u.protocol === 'https:' && sources.has(u.hostname) && !u.port && !u.username && !u.password);
+  assert.equal(u.href, run.href, 'Use a canonical citation URL');
+  return run.label;
+}
+function researchText(b) {
+  if ('table' in b) {
+    strictKeys(b, 'id level table');
+    assert(Array.isArray(b.table) && b.table.length >= 2);
+    for (const row of b.table) {
+      assert(Array.isArray(row) && row.length === b.table[0].length && row.length >= 2);
+      row.forEach(text);
+    }
+    return b.table.flat().join('');
+  }
+  if ('quote' in b) {
+    strictKeys(b, 'id level quote');
+    assert(Array.isArray(b.quote) && b.quote.length);
+    b.quote.forEach(text);
+    return b.quote.join('');
+  }
+  const note = 'note' in b ? ' note' : '';
+  if ('runs' in b) {
+    strictKeys(b, 'id level runs' + note);
+    assert(Array.isArray(b.runs) && b.runs.length);
+    return b.runs.map(runText).join('');
+  }
+  strictKeys(b, 'id level text' + note);
+  return b.text;
+}
 export function validate(work) {
   const film = 'series' in work;
   const research = 'relatedVideo' in work;
@@ -58,17 +108,28 @@ export function validate(work) {
   }
   assert(Array.isArray(work.blocks) && work.blocks.some((b) => b.level === 0));
   const ids = new Set(['top', 'heading', 'text']);
+  const notes = new Set();
   let last = -1,
     heading = false;
   for (const b of work.blocks) {
     const chapter = film && b.level !== 0;
-    strictKeys(b, 'text id level' + (chapter ? ' at stamp' : '') + (b.gap ? ' gap' : ''));
+    if (research && b.level === 0) {
+      text(researchText(b));
+      if ('note' in b) {
+        const target = work.blocks.find((block) => block.id === b.note);
+        assert(target?.level === 0 && target !== b && !('note' in target) && !notes.has(b.note));
+        assert('text' in target || 'runs' in target);
+        notes.add(b.note);
+      }
+    } else {
+      strictKeys(b, 'text id level' + (chapter ? ' at stamp' : '') + (b.gap ? ' gap' : ''));
+      text(b.text);
+    }
     assert([0, 2, 3].includes(b.level) && (!chapter || b.level === 2));
     assert(b.level !== 3 || heading, 'Orphaned subheading');
     if (b.level === 2) heading = true;
     assert(/^[a-z][a-z0-9-]*$/.test(b.id) && !ids.has(b.id), 'Duplicate or invalid block id');
     ids.add(b.id);
-    text(b.text);
     if (chapter) {
       time(b.stamp, b.at);
       assert(b.at > last);
@@ -107,6 +168,9 @@ function readEditions(root) {
     allowed.add(name);
     const w = JSON.parse(raw);
     validate(w);
+    // Keep a plain-text equivalent for the browser's block-by-block comparison.
+    if (w.relatedVideo)
+      for (const b of w.blocks) if (!('text' in b)) b.text = researchText(b);
     assert(publishedOn >= (w.writtenOn || w.originalDate), 'Publication precedes original');
     return { ...w, slug, path: '/zh/read/' + slug + '/', publishedOn };
   });

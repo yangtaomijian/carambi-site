@@ -33,6 +33,10 @@ Store each text in `content/<slug>.json` as UTF-8. Slugs use lowercase ASCII let
 | `at`, `stamp` | Video chapter start in integer seconds and the corresponding mm:ss. Start the first chapter at zero and increase times in order |
 | `gap` | Optional video paragraph link back to a passage in the original. Its fields are `st` in seconds, `stamp` and `label` |
 
+Research articles may replace a level 0 block's `text` with one of these fields. Use `runs` for an ordered array of strings, `{ "label": "...", "href": "https://..." }` citations and `{ "code": "..." }` identifiers. Use `table` for rows of cells with a header row, or `quote` for a list of quoted paragraphs. An optional `note` on a text or runs paragraph points to a separate footnote paragraph by ID. Each footnote has one reference. Keep plain text free of Markdown and HTML.
+
+Check citation destinations before publishing. Each link must use a reviewed HTTPS host in `src/lib/editions.mjs`. The static check compares every rendered citation to the article's own links in reading order.
+
 Add the slug, SHA-256 digest of the JSON file and web publication date to `content/editions.json` as `slug`, `sha256` and `publishedOn`. Use YYYY-MM-DD dates. The publication date is the first day the text appeared on Carambi in Shanghai time. It stays the same after corrections. Recompute the digest after editing a text.
 
 ```sh

@@ -21,6 +21,7 @@ const research = work.relatedVideo;
 const video = videoOf(work);
 const mate = counterpart(work);
 const toc = blocks.filter((b) => b.level);
+const notes = blocks.filter((b) => b.note).map((b, i) => ({ from: b.id, to: b.note, num: i + 1 }));
 const gapNote = blocks.some((b) => b.gap);
 const siblings = research
   ? seriesEssays.find((g) => g.name === video.series).entries
@@ -153,17 +154,42 @@ const date = writtenOn?.split('-').map(Number);
           </header>
         )}
         <div id="text" tabindex="-1">
-          {blocks.map(({ level, id, text, stamp, at, gap }) => {
-            const Tag = level === 2 ? 'h2' : level === 3 ? 'h3' : 'p';
+          {blocks.map(({ level, id, text, stamp, at, gap, table, quote, runs, note }) => {
+            if (table) return (
+              <table id={id} class="words">
+                <thead><tr>{table[0].map((cell) => <th scope="col">{cell}</th>)}</tr></thead>
+                <tbody>{table.slice(1).map((row) => (
+                  <tr>{row.map((cell) => <td>{cell}</td>)}</tr>
+                ))}</tbody>
+              </table>
+            );
+            if (quote) return (
+              <blockquote id={id} class="words">{quote.map((line) => <p>{line}</p>)}</blockquote>
+            );
+            const ref = note && notes.find((n) => n.to === note);
+            const foot = notes.find((n) => n.to === id);
+            const Tag = level === 2 ? 'h2' : level === 3 ? 'h3' : foot ? 'aside' : 'p';
             return (
               <>
                 <Tag
                   id={id}
+                  role={foot ? 'doc-footnote' : undefined}
                   tabindex={level ? -1 : undefined}
                   class={series && level ? 'chapter' : undefined}
                 >
+                  {foot && (
+                    <a href={'#' + foot.from} role="doc-backlink" aria-label={'返回正文注 ' + foot.num}>
+                      [{foot.num}] 返回正文
+                    </a>
+                  )}
                   <span class="words">
-                    {text
+                    {runs ? runs.map((run) =>
+                      typeof run === 'string' ? run : run.code ? <code>{run.code}</code> : (
+                        <a class="citation" href={run.href} target="_blank" rel="noopener noreferrer">
+                          {run.label}
+                        </a>
+                      )
+                    ) : text
                       .split(alph)
                       .map((s, i) =>
                         i % 2 ? (
@@ -177,6 +203,9 @@ const date = writtenOn?.split('-').map(Number);
                         ),
                       )}
                   </span>
+                  {ref && (
+                    <sup><a href={'#' + ref.to} role="doc-noteref" aria-label={'注 ' + ref.num}>[{ref.num}]</a></sup>
+                  )}
                   {stamp && (
                     <a
                       href={play(at)}
