@@ -1,40 +1,46 @@
 ---
 import { readFileSync } from 'node:fs';
-import { digest, essays, episodes, issue } from '../lib/editions.mjs';
+import { digest, essays, episodes, issue, seriesEssays, catalog, videoOf } from '../lib/editions.mjs';
 import { cardPath, cardAlt } from '../lib/share.mjs';
 import '../styles/fonts.css';
-const { locale, work, missing = false } = Astro.props;
+const { locale, work, directory = false, missing = false } = Astro.props;
 const en = locale === 'en',
-  home = !work && !missing;
+  home = !work && !missing && !directory;
 const site = Astro.site!;
 const favicon = '/favicon.svg?v=' + digest(readFileSync('public/favicon.svg')).slice(0, 12);
-const canonical = new URL(work?.path || (en ? '/' : '/zh/'), site).href;
+const canonical = new URL(work?.path || (directory ? catalog : en ? '/' : '/zh/'), site).href;
 const image = new URL(work ? '/' + cardPath(work) : '/social/carambi-' + (en ? 'en' : 'zh') + '.png', site)
   .href;
 const writing = [
-  essays.length && (en ? 'essays' : '文章'),
+  (essays.length || seriesEssays.length) && (en ? 'essays' : '文章'),
   episodes.length && (en ? 'video transcripts' : '视频文字稿'),
 ].filter(Boolean);
 const guides = en ? 'Guides for furry visual novels and related games' : '兽人视觉小说及相关游戏攻略';
 const title = missing
   ? 'Page not found · Carambi'
-  : work
-    ? work.title + ' · ' + work.by + ' · Carambi'
-    : en
-      ? 'Carambi · 杨桃'
-      : '杨桃 · Carambi';
-const description = work
-  ? work.series
-    ? [work.by, work.series, issue(work.num), '视频文字稿'].join(' · ')
-    : work.by + ' · ' + work.title
-  : guides +
-    (writing.length
-      ? en
-        ? '. Chinese ' + writing.join(' and ') + '.'
-        : '。杨桃的' + writing.join('和') + '。'
+  : directory
+    ? '阅读目录 · 杨桃 · Carambi'
+    : work
+      ? work.title + ' · ' + work.by + ' · Carambi'
       : en
-        ? '.'
-        : '。');
+        ? 'Carambi · 杨桃'
+        : '杨桃 · Carambi';
+const description = directory
+  ? '杨桃的' + writing.join('和') + '。'
+  : work
+    ? work.relatedVideo
+      ? [work.by, '视频之外', work.relatedVideo.series, issue(work.relatedVideo.num)].join(' · ')
+      : work.series
+        ? [work.by, work.series, issue(work.num), '视频文字稿'].join(' · ')
+        : work.by + ' · ' + work.title
+    : guides +
+      (writing.length
+        ? en
+          ? '. Chinese ' + writing.join(' and ') + '.'
+          : '。杨桃的' + writing.join('和') + '。'
+        : en
+          ? '.'
+          : '。');
 const imageAlt = work ? cardAlt(work) : 'Carambi · 杨桃';
 const article = work
   ? {
@@ -47,7 +53,7 @@ const article = work
       mainEntityOfPage: canonical,
       dateCreated: work.writtenOn,
       datePublished: work.publishedOn,
-      isBasedOn: work.url,
+      isBasedOn: videoOf(work)?.url,
     }
   : null;
 ---
@@ -141,7 +147,7 @@ const article = work
         <meta property="og:locale:alternate" content={en ? 'zh_CN' : 'en_US'} />
       </>
     )}
-    <meta property="og:type" content={home ? 'website' : 'article'} />
+    <meta property="og:type" content={work ? 'article' : 'website'} />
     <meta property="og:site_name" content="Carambi" />
     <meta property="og:url" content={canonical} />
     <meta property="og:locale" content={en ? 'en_US' : 'zh_CN'} />

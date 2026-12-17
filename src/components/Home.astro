@@ -5,14 +5,17 @@ import Arrow from './ExternalArrow.astro';
 import Title from './Title.astro';
 import imprint from '../fruit.svg?raw';
 import guides from '../data/guides.json';
-import { essays, episodes, series, issue } from '../lib/editions.mjs';
+import Next from './Next.astro';
+import Freshness from './Freshness.astro';
+import { essays, sections, works, catalog, videoOf, issue } from '../lib/editions.mjs';
 import '../styles/home.css';
 const { locale } = Astro.props;
 const en = locale === 'en',
   alt = en ? 'zh-CN' : 'en',
   label = en ? '中文' : 'English';
 const caption = en ? 'Guides for furry visual novels and related games' : '兽人视觉小说及相关游戏攻略';
-const active = Boolean(essays.length || episodes.length);
+const active = works.length > 0;
+const ordered = [...works].sort((a, b) => b.publishedOn.localeCompare(a.publishedOn));
 const target = (path: string) => path + (en ? '?from=en' : '');
 ---
 
@@ -21,7 +24,7 @@ const target = (path: string) => path + (en ? '?from=en' : '');
   <head>
     <SiteHead locale={locale} />
   </head>
-  <body>
+  <body class="front">
     <a href="#guides" class="skip">
       {en ? 'Skip to guides' : '跳到攻略'}
     </a>
@@ -51,72 +54,117 @@ const target = (path: string) => path + (en ? '?from=en' : '');
       <div class="fruit" set:html={imprint} />
       {active && (
         <section class="writing" aria-labelledby="writing">
-          <h2 id="writing">{en ? 'Writing in Chinese' : essays.length ? '文章' : '视频文字稿'}</h2>
+          <div class="writing-line">
+            <h2 id="writing" class="heading2">
+              {en ? 'Writing in Chinese' : '文章'}
+            </h2>
+            <details class="updates" id="recent" hidden>
+              <summary>
+                <span class="batch-series"></span>
+                <span class="batch-qty"></span>
+                <svg
+                  viewBox="0 0 20 20"
+                  aria-hidden="true"
+                  width="16"
+                  height="16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.45"
+                >
+                  <path d="M2 10H18" />
+                  <path class="vert" d="M10 2V18" />
+                </svg>
+              </summary>
+              <ul>
+                {ordered.map((w) => {
+                  const video = videoOf(w);
+                  const [year, month, day] = w.publishedOn.split('-').map(Number);
+                  const kind = w.series ? 'scripts' : w.relatedVideo ? 'beyond' : 'solo';
+                  const label = w.series
+                    ? en
+                      ? 'Transcript'
+                      : '视频文字稿'
+                    : w.relatedVideo
+                      ? en
+                        ? 'Essay'
+                        : '视频之外'
+                      : en
+                        ? 'Essay'
+                        : '文章';
+                  return (
+                    <li
+                      data-published={w.publishedOn}
+                      data-slug={w.slug}
+                      data-kind={kind}
+                      data-series={video?.series}
+                      data-issue={video && (en ? 'Ep. ' + video.num : issue(video.num))}
+                      hidden
+                    >
+                      <a class="quick" hreflang="zh-CN" href={target(w.path)}>
+                        <span class="work-cap">
+                          {video && (
+                            <span lang="zh-CN">
+                              {video.series} {String(video.num).padStart(2, '0')}
+                            </span>
+                          )}
+                          <span>{label}</span>
+                          <time class="web-day" datetime={w.publishedOn} hidden>
+                            {en
+                              ? new Intl.DateTimeFormat('en-US', {
+                                  month: 'short',
+                                  day: 'numeric',
+                                  timeZone: 'UTC',
+                                }).format(Date.UTC(year, month - 1, day))
+                              : month + ' 月 ' + day + ' 日'}
+                          </time>
+                        </span>
+                        <span class="new-title" lang="zh-CN">
+                          <Title text={w.title} />
+                        </span>
+                        <Next />
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            </details>
+          </div>
           {essays.length > 0 && (
             <ul class="essays">
               {essays.map((work) => (
-                <li>
-                  <a href={target(work.path)} class="to-text" hreflang="zh-CN">
-                    <span class="article-name" lang="zh-CN">
+                <li data-essay={work.slug}>
+                  <a href={target(work.path)} class="to-text feature" hreflang="zh-CN">
+                    <span class="article-name open-title" lang="zh-CN">
                       {work.title}
                     </span>
-                    <svg
-                      class="next"
-                      aria-hidden="true"
-                      width="32"
-                      height="22"
-                      viewBox="0 0 32 22"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.45"
-                    >
-                      <path d="M0 11H30M21 2L30 11 21 20" />
-                    </svg>
+                    <Next />
                   </a>
                 </li>
               ))}
             </ul>
           )}
-          {episodes.length > 0 && (
-            <details class="scripts" id="scripts">
-              <summary>
-                <span class="tree">
-                  {en ? 'Video transcripts in Chinese' : '视频文字稿'}
-                  <span class="series-names" lang="zh-CN">
-                    {series.map((s, i) => (
-                      <>
-                        {i > 0 && <span aria-hidden="true"> · </span>}
-                        {s}
-                      </>
-                    ))}
+          <nav class="multi" aria-label={en ? 'Writing in Chinese' : '阅读目录'}>
+            {sections.map((section) => (
+              <div class="group" id={section.id}>
+                <a class="jump" href={target(catalog) + '#' + section.id} hreflang="zh-CN">
+                  <span class="field">
+                    <span>{en ? section.en : section.label}</span>
+                    {section.id === 'beyond' && (
+                      <small class="qual" lang="zh-CN">
+                        {en ? '视频之外' : '系列文章'}
+                      </small>
+                    )}
                   </span>
-                </span>
-                <span class="count">
-                  {episodes.length}
-                  {en ? '' : ' 篇'}
-                </span>
-                <svg viewBox="0 0 20 20" aria-hidden="true">
-                  <path d="M2 10H18" />
-                  <path class="vert" d="M10 2V18" />
-                </svg>
-              </summary>
-              <ul class="entries">
-                {episodes.map((w) => (
-                  <li>
-                    <a class="entry" href={target(w.path)} hreflang="zh-CN">
-                      <span class="hint">
-                        <span lang="zh-CN">{w.series}</span>
-                        <span>{en ? 'Ep. ' + w.num : issue(w.num)}</span>
-                      </span>
-                      <span lang="zh-CN" class="subject">
-                        <Title text={w.title} />
-                      </span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
+                  <small hidden class="signal"></small>
+                  <span class="total">
+                    {section.count}
+                    {en ? ' total' : ' 篇'}
+                  </span>
+                  <Next />
+                </a>
+              </div>
+            ))}
+          </nav>
         </section>
       )}
       <section class="guide-list" id="guides" aria-labelledby="guides-title" tabindex="-1">
@@ -139,33 +187,6 @@ const target = (path: string) => path + (en ? '?from=en' : '');
         </ul>
       </section>
     </main>
-    <script is:inline>
-      (() => {
-        const list = document.querySelector('#scripts');
-        if (!list) return;
-        const link = document.querySelector('[data-switch]');
-        const sync = () => {
-          link.hash = list.open ? 'scripts' : '';
-        };
-        const restore = () => {
-          if (location.hash === '#scripts') list.open = true;
-          sync();
-        };
-        restore();
-        window.addEventListener('pageshow', restore);
-        window.addEventListener('hashchange', restore);
-        list.addEventListener('toggle', () => {
-          sync();
-          if (!list.open && location.hash !== '#scripts') return;
-          try {
-            history.replaceState(
-              history.state,
-              '',
-              location.href.split('#')[0] + (list.open ? '#scripts' : ''),
-            );
-          } catch {}
-        });
-      })();
-    </script>
+    <Freshness />
   </body>
 </html>

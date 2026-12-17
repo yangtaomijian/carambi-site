@@ -5,7 +5,9 @@ import { pathToFileURL } from 'node:url';
 
 // Include UI copy in both languages and the actual selected text, never the parent vault.
 function unique(text) {
-  return [...new Set([...text].filter((c) => c.codePointAt(0) > 127 && !'→←↑·↗'.includes(c)))].sort().join('');
+  return [...new Set([...text].filter((c) => c.codePointAt(0) > 127 && !'→←↑·↗'.includes(c)))]
+    .sort()
+    .join('');
 }
 let ui = '一二三四五六七八九十〇第期';
 for (const file of readdirSync('src', { recursive: true }).sort()) {
@@ -13,7 +15,7 @@ for (const file of readdirSync('src', { recursive: true }).sort()) {
 }
 export const glyphs = {
   [fonts[0]]: unique(ui + JSON.stringify(works)),
-  [fonts[1]]: unique('杨桃' + works.map((w) => w.title).join('')),
+  [fonts[1]]: unique('杨桃文章视频之外视频文字稿' + works.map((w) => w.title).join('')),
 };
 export const requestHash = digest(JSON.stringify(glyphs));
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

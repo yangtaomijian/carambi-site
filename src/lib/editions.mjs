@@ -30,18 +30,32 @@ function time(t, n) {
 }
 export function validate(work) {
   const film = 'series' in work;
-  strictKeys(work, 'title by blocks ' + (film ? 'num url series originalDate' : 'writtenOn'));
+  const research = 'relatedVideo' in work;
+  const fields = film
+    ? 'num url series originalDate'
+    : research
+      ? 'writtenOn relatedVideo abstract keywords' + ('notice' in work ? ' notice' : '')
+      : 'writtenOn';
+  strictKeys(work, 'title by blocks ' + fields);
   text(work.title);
   text(work.by);
-  if (film) {
-    text(work.series);
-    date(work.originalDate);
+  if (film) date(work.originalDate);
+  else date(work.writtenOn);
+  if (research) {
+    strictKeys(work.relatedVideo, 'series num url');
+    text(work.abstract);
+    text(work.keywords);
+    if ('notice' in work) text(work.notice);
+  }
+  if (film || research) {
+    const video = research ? work.relatedVideo : work;
+    text(video.series);
     assert(
-      typeof work.url === 'string' &&
-        /^https:\/\/www\.bilibili\.com\/video\/BV[A-Za-z0-9]{10}\/$/.test(work.url),
+      typeof video.url === 'string' &&
+        /^https:\/\/www\.bilibili\.com\/video\/BV[A-Za-z0-9]{10}\/$/.test(video.url),
     );
-    assert(Number.isSafeInteger(work.num) && work.num > 0);
-  } else date(work.writtenOn);
+    assert(Number.isSafeInteger(video.num) && video.num > 0);
+  }
   assert(Array.isArray(work.blocks) && work.blocks.some((b) => b.level === 0));
   const ids = new Set(['top', 'heading', 'text']);
   let last = -1,
@@ -102,13 +116,46 @@ function readEditions(root) {
 export const published = readEditions(content);
 export const works = published;
 assert(new Set(works.map((w) => w.slug)).size === works.length, 'Duplicate publication');
-export const essays = works.filter((w) => !w.series);
-export const series = [...new Set(works.map((w) => w.series).filter(Boolean))];
-export const episodes = series.flatMap((s) => {
-  const row = works.filter((w) => w.series === s).sort((a, b) => a.num - b.num);
-  assert(new Set(row.map((w) => w.num)).size === row.length, 'Duplicate episode');
-  return row;
-});
+export const essays = works.filter((w) => !w.series && !w.relatedVideo);
+export const videoOf = (w) => w.relatedVideo ?? (w.series ? w : null);
+function bySeries(items) {
+  const groups = new Map();
+  for (const w of items) {
+    const { series, num } = videoOf(w);
+    if (!groups.has(series)) groups.set(series, []);
+    const row = groups.get(series);
+    assert(!row.some((v) => videoOf(v).num === num), 'Duplicate episode in one section');
+    row.push(w);
+  }
+  return Array.from(groups, ([name, entries]) => ({
+    name,
+    entries: entries.sort((a, b) => videoOf(a).num - videoOf(b).num),
+  }));
+}
+export const seriesEssays = bySeries(works.filter((w) => w.relatedVideo));
+export const transcripts = bySeries(works.filter((w) => w.series));
+export const episodes = transcripts.flatMap((g) => g.entries);
+export const sections = [
+  { id: 'beyond', label: '视频之外', en: 'Essays', groups: seriesEssays },
+  { id: 'scripts', label: '视频文字稿', en: 'Video transcripts', groups: transcripts },
+]
+  .filter((x) => x.groups.length)
+  .map((x) => ({ ...x, count: x.groups.reduce((total, g) => total + g.entries.length, 0) }));
+export function counterpart(w) {
+  const video = videoOf(w);
+  if (!video) return;
+  return works.find((other) => {
+    const match = videoOf(other);
+    return (
+      match &&
+      Boolean(w.series) !== Boolean(other.series) &&
+      match.series === video.series &&
+      match.num === video.num &&
+      match.url === video.url
+    );
+  });
+}
+export const catalog = '/zh/read/';
 export const issue = (n) => '第' + (n < 10 ? '〇一二三四五六七八九'[n] : n) + '期';
 export const fonts = ['LXGWWenKai-Regular-subset.woff2', 'NotoSerifSC-subset.woff2'];
 export const fontRoot = join(content, 'fonts');

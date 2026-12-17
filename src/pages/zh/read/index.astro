@@ -1,0 +1,139 @@
+---
+import SiteHead from '../../../components/SiteHead.astro';
+import ThemeToggle from '../../../components/ThemeToggle.astro';
+import Next from '../../../components/Next.astro';
+import Title from '../../../components/Title.astro';
+import Freshness from '../../../components/Freshness.astro';
+import { essays, sections, videoOf, issue } from '../../../lib/editions.mjs';
+import '../../../styles/read.css';
+import '../../../styles/catalog.css';
+---
+
+<!doctype html>
+<html id="top" lang="zh-CN">
+  <head>
+    <SiteHead locale="zh-CN" directory />
+  </head>
+  <body>
+    <main class="index">
+      <header class="mast">
+        <a class="brand" href="/zh/" aria-label="Carambi · 首页" lang="en">
+          Carambi
+        </a>
+        <span class="sig">杨桃</span>
+        <nav class="tools" aria-label="跳到栏目">
+          {sections.map((group) => (
+            <a href={'#' + group.id}>{group.label}</a>
+          ))}
+          <ThemeToggle locale="zh-CN" />
+        </nav>
+      </header>
+      <h1 class="sr">阅读目录</h1>
+      {essays.map((w, i) => (
+        <div class="solo" id={'item-' + w.slug}>
+          {i === 0 && <h2>文章</h2>}
+          <a class="volume" data-reading href={w.path}>
+            <span class="name">{w.title}</span>
+            <small hidden class="fresh" data-published={w.publishedOn}>
+              新增
+            </small>
+            <Next />
+          </a>
+        </div>
+      ))}
+      {sections.map((group) => (
+        <section class="shelf" id={group.id} aria-labelledby={group.id + '-title'}>
+          <h2 id={group.id + '-title'}>
+            {group.label}
+            <small>
+              {group.id === 'beyond' ? '系列文章　' : ''}
+              {group.count} 篇
+            </small>
+          </h2>
+          <div class="sequences">
+            {group.groups.map((seq) => (
+              <div class="sequence">
+                <h3>{seq.name}</h3>
+                <ol>
+                  {seq.entries.map((w) => {
+                    const { num } = videoOf(w);
+                    return (
+                      <li id={'item-' + w.slug}>
+                        <a class="volume" data-reading href={w.path}>
+                          <span class="issue" aria-label={issue(num)}>
+                            {String(num).padStart(2, '0')}
+                          </span>
+                          <span class="name">
+                            <Title text={w.title} />
+                          </span>
+                          <small hidden class="fresh" data-published={w.publishedOn}>
+                            新增
+                          </small>
+                          <Next />
+                        </a>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+            ))}
+          </div>
+        </section>
+      ))}
+      <footer>
+        <a class="return" href="/zh/">
+          ← 首页
+        </a>
+        <a href="#top">回到篇首 ↑</a>
+      </footer>
+    </main>
+    <Freshness />
+    <script is:inline>
+      (() => {
+        if (new URLSearchParams(location.search).get('from') === 'en') {
+          const brand = document.querySelector('.brand');
+          brand.href = '/';
+          brand.setAttribute('aria-label', 'Carambi · English home');
+          const back = document.querySelector('footer .return');
+          back.lang = 'en';
+          back.href = '/';
+          back.textContent = '← English home';
+          for (const link of document.querySelectorAll('[data-reading]')) link.search = '?from=en';
+        }
+        document.addEventListener('click', (event) => {
+          const link = event.target.closest('.volume');
+          if (
+            !link ||
+            event.defaultPrevented ||
+            event.button !== 0 ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.altKey
+          )
+            return;
+          history.replaceState({ ...history.state, originRow: link.parentElement.id }, '');
+        });
+        function highlight() {
+          const id = history.state?.originRow || location.hash.slice(1);
+          if (history.state?.originRow) {
+            const { originRow, ...rest } = history.state;
+            history.replaceState(rest, '');
+          }
+          for (const e of document.querySelectorAll('.here, .arriving'))
+            e.classList.remove('here', 'arriving');
+          if (!id.startsWith('item-')) return;
+          const item = document.getElementById(id);
+          const row = item?.querySelector('.volume');
+          if (!row) return;
+          void row.offsetWidth;
+          item.classList.add('here');
+          row.classList.add('arriving');
+          row.addEventListener('pointermove', () => row.classList.remove('arriving'), { once: true });
+        }
+        window.addEventListener('pageshow', highlight);
+        window.addEventListener('hashchange', highlight);
+      })();
+    </script>
+  </body>
+</html>

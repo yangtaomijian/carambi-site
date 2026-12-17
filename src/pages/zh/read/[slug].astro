@@ -1,5 +1,14 @@
 ---
-import { works, essays, episodes, issue } from '../../../lib/editions.mjs';
+import {
+  works,
+  essays,
+  episodes,
+  seriesEssays,
+  videoOf,
+  counterpart,
+  catalog,
+  issue,
+} from '../../../lib/editions.mjs';
 import ThemeToggle from '../../../components/ThemeToggle.astro';
 import SiteHead from '../../../components/SiteHead.astro';
 import Arrow from '../../../components/ExternalArrow.astro';
@@ -8,22 +17,27 @@ import '../../../styles/read.css';
 export const getStaticPaths = () => works.map((work) => ({ params: { slug: work.slug }, props: { work } }));
 const { work } = Astro.props;
 const { blocks, title, by, series, originalDate, writtenOn, url, num } = work;
+const research = work.relatedVideo;
+const video = videoOf(work);
+const mate = counterpart(work);
 const toc = blocks.filter((b) => b.level);
 const gapNote = blocks.some((b) => b.gap);
-const siblings = episodes.filter((w) => w.series === series);
+const siblings = research
+  ? seriesEssays.find((g) => g.name === video.series).entries
+  : episodes.filter((w) => w.series === series);
 const current = siblings.findIndex((w) => w.slug === work.slug);
 const neighbors = siblings.filter((_, i) => Math.abs(current - i) === 1);
-const context = series
+const context = video
   ? essays.flatMap((essay) =>
       essay.blocks
-        .filter((b) => b.level && b.text === series + '系列')
+        .filter((b) => b.level && b.text === video.series + '系列')
         .map((b) => ({ path: essay.path + '#' + b.id, title: essay.title, heading: b.text })),
     )
   : [];
 const alph = /(——|……|[A-Za-z][A-Za-z0-9'-]*|\p{Script=Han}{3}[。！？]$)/gu;
 const play = (s: number) => url + '?t=' + s;
-const back = series ? '/zh/#scripts' : '/zh/';
-const label = series ? '视频文字稿' : '首页';
+const back = catalog + '#item-' + work.slug;
+const label = research ? '视频之外' : series ? '视频文字稿' : '作品目录';
 const date = writtenOn?.split('-').map(Number);
 ---
 
@@ -32,7 +46,7 @@ const date = writtenOn?.split('-').map(Number);
   <head>
     <SiteHead locale="zh-CN" work={work} />
   </head>
-  <body class={series ? 'video' : 'personal'}>
+  <body class={series ? 'video' : research ? 'essay' : 'personal'}>
     <a class="skip" href="#text">
       跳到正文
     </a>
@@ -42,18 +56,16 @@ const date = writtenOn?.split('-').map(Number);
           Carambi
         </a>
         <div class="tools">
-          {series && (
-            <a class="return" href={back}>
-              {label}
-            </a>
-          )}
+          <a class="return" href={back}>
+            {label}
+          </a>
           <ThemeToggle locale="zh-CN" />
           <details class="toc">
             <summary>
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M3 5h18M3 12h18M3 19h12" />
               </svg>
-              目录
+              章节
             </summary>
             <nav aria-label="文章目录">
               {toc.map((t) => (
@@ -67,12 +79,24 @@ const date = writtenOn?.split('-').map(Number);
         </div>
       </header>
       <article aria-labelledby="heading">
-        {series ? (
+        {video ? (
           <header class="intro">
             <div class="series-line">
-              <span>{series}</span>
-              <span>{issue(num)}</span>
-              <span>视频文字稿</span>
+              {research ? (
+                <>
+                  <span>视频之外</span>
+                  <span>
+                    {video.series} {String(video.num).padStart(2, '0')}
+                  </span>
+                  <span>文章</span>
+                </>
+              ) : (
+                <>
+                  <span>{series}</span>
+                  <span>{issue(num)}</span>
+                  <span>视频文字稿</span>
+                </>
+              )}
             </div>
             <h1 id="heading">
               <Title text={title} />
@@ -80,13 +104,41 @@ const date = writtenOn?.split('-').map(Number);
             <div class="credit">
               <span class="by">{by}</span>
               <span class="video-date">
-                原片发布于 <time datetime={originalDate}>{originalDate.replaceAll('-', '.')}</time>
+                {research ? (
+                  <time datetime={writtenOn}>
+                    写于 {date[0]} 年 {date[1]} 月 {date[2]} 日
+                  </time>
+                ) : (
+                  <>
+                    原片发布于 <time datetime={originalDate}>{originalDate.replaceAll('-', '.')}</time>
+                  </>
+                )}
               </span>
-              <a href={url} class="source" target="_blank" rel="noopener noreferrer">
-                在哔哩哔哩看原片
-                <Arrow />
-              </a>
+              <div class="sources">
+                {mate && (
+                  <a class="mate" href={mate.path} data-reading>
+                    {research ? '本期文字稿' : '本期研究文章'} →
+                  </a>
+                )}
+                <a href={video.url} class="source" target="_blank" rel="noopener noreferrer">
+                  {research ? '观看本期视频' : '在哔哩哔哩看原片'} <Arrow />
+                </a>
+              </div>
             </div>
+            {research && (
+              <>
+                <details class="abstract" open>
+                  <summary>摘要与关键词</summary>
+                  <p class="sum">
+                    <b>摘要</b>　{work.abstract}
+                  </p>
+                  <p class="keywords">
+                    <b>关键词</b>　{work.keywords}
+                  </p>
+                </details>
+                {work.notice && <p class="notice">{work.notice}</p>}
+              </>
+            )}
             {gapNote && <p class="scope">本页仅收录主旁白。角色对白及原作叙述请见原片。</p>}
           </header>
         ) : (
@@ -105,7 +157,11 @@ const date = writtenOn?.split('-').map(Number);
             const Tag = level === 2 ? 'h2' : level === 3 ? 'h3' : 'p';
             return (
               <>
-                <Tag id={id} tabindex={level ? -1 : undefined} class={series && level ? 'chapter' : undefined}>
+                <Tag
+                  id={id}
+                  tabindex={level ? -1 : undefined}
+                  class={series && level ? 'chapter' : undefined}
+                >
                   <span class="words">
                     {text
                       .split(alph)
@@ -151,12 +207,24 @@ const date = writtenOn?.split('-').map(Number);
           })}
         </div>
       </article>
-      {(neighbors.length > 0 || context.length > 0) && (
+      {(mate || neighbors.length > 0 || context.length > 0) && (
         <nav class="companion" aria-label="相关作品">
+          {mate && (
+            <a href={mate.path} data-reading>
+              <span class="hint">{research ? '本期视频文字稿' : '本期研究文章　·　视频之外'}</span>
+              <span class="subject">
+                <Title text={mate.title} />
+              </span>
+              <svg class="go" aria-hidden="true" viewBox="0 0 32 22">
+                <path d="M0 11H30M21 2L30 11 21 20" />
+              </svg>
+            </a>
+          )}
           {neighbors.map((other) => (
             <a href={other.path} data-reading>
               <span class="hint">
-                {series}　{other.num < num ? '上一期' : '下一期'}
+                {research && '视频之外　·　'}
+                {video.series}　{videoOf(other).num < video.num ? '上一期' : '下一期'}
               </span>
               <span class="subject">
                 <Title text={other.title} />
@@ -189,13 +257,16 @@ const date = writtenOn?.split('-').map(Number);
         if (new URLSearchParams(location.search).get('from') === 'en') {
           brand.href = '/';
           brand.setAttribute('aria-label', 'Carambi · English home');
-          for (const a of document.querySelectorAll('.return')) {
-            const name = a.querySelector('.back') || a;
-            name.lang = 'en';
-            name.textContent = a.hash ? 'Video transcripts' : 'English home';
-            a.href = '/' + a.hash;
-          }
+          for (const a of document.querySelectorAll('.return')) a.search = '?from=en';
           for (const a of document.querySelectorAll('[data-reading]')) a.search = '?from=en';
+        }
+        const summary = document.querySelector('.abstract');
+        if (summary) {
+          const wide = matchMedia('(min-width:741px)');
+          summary.open = wide.matches;
+          wide.addEventListener('change', () => {
+            summary.open = wide.matches;
+          });
         }
         document.addEventListener('click', (event) => {
           if (!menu.contains(event.target) || event.target.closest('nav a')) menu.open = false;

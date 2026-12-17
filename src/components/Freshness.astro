@@ -1,0 +1,111 @@
+<script is:inline>
+  (() => {
+    const DAY = 86400000,
+      zone = 8 * 3600000;
+    const items = [...document.querySelectorAll('[data-published]')];
+    const details = document.querySelector('#recent');
+    const en = document.documentElement.lang === 'en';
+    let timer, lastDay;
+
+    function refresh() {
+      const now = Date.now() + zone;
+      const today = Math.floor(now / DAY);
+      clearTimeout(timer);
+      timer = setTimeout(refresh, DAY - (now % DAY));
+      if (today === lastDay) return;
+      lastDay = today;
+      const fresh = items.filter((el) => {
+        const age = today - Date.parse(el.dataset.published) / DAY;
+        const active = age >= 0 && age < 14;
+        el.hidden = !active;
+        return active;
+      });
+      if (!details) return;
+      const count = fresh.length;
+      const series = fresh[0]?.dataset.series;
+      const single = series && fresh.every((el) => el.dataset.series === series);
+      const multipleDays = new Set(fresh.map((el) => el.dataset.published)).size > 1;
+      const heading = details.querySelector('.batch-series');
+      heading.lang = single ? 'zh-CN' : document.documentElement.lang;
+      heading.textContent = single ? series : en ? 'Recent' : '最近更新';
+      details.querySelector('.batch-qty').textContent = en
+        ? count + ' new'
+        : (single ? '更新 ' : '') + count + ' 篇';
+      details.hidden = !count;
+      if (!count) details.open = false;
+      for (const el of fresh) el.querySelector('time').hidden = !multipleDays;
+      for (const group of document.querySelectorAll('.group')) {
+        const entries = fresh.filter((el) => el.dataset.kind === group.id);
+        const signal = group.querySelector('.signal');
+        signal.hidden = entries.length === 0;
+        const label = en ? 'New' : '新增';
+        if (signal.hidden) signal.textContent = '';
+        else if (entries.length > 1)
+          signal.textContent = en ? entries.length + ' new' : '新增 ' + entries.length + ' 篇';
+        else signal.textContent = single ? label + ' · ' + entries[0].dataset.issue : label;
+      }
+      for (const lead of document.querySelectorAll('[data-essay]')) {
+        lead.classList.toggle(
+          'in-updates',
+          fresh.some((el) => el.dataset.slug === lead.dataset.essay),
+        );
+      }
+      measure();
+    }
+    function measure() {
+      if (!details) return;
+      // The expanded list replaces any featured titles it already includes.
+      let extra = 0;
+      if (details.open) {
+        extra = details.querySelector('ul').getBoundingClientRect().height;
+        for (const lead of document.querySelectorAll('.in-updates'))
+          extra -= lead.getBoundingClientRect().height;
+      }
+      document.querySelector('.cover').style.setProperty('--expanded', extra + 'px');
+    }
+    function sync() {
+      const switcher = document.querySelector('[data-switch]');
+      switcher.hash = details.open ? 'recent' : '';
+      if (!details.open && location.hash !== '#recent') return;
+      const hash = details.open ? '#recent' : '';
+      if (location.hash !== hash)
+        history.replaceState(history.state, '', location.pathname + location.search + hash);
+    }
+    function restore() {
+      refresh();
+      if (!details) return;
+      // Old transcript bookmarks now open the same section of the reading directory.
+      if (location.hash === '#scripts') {
+        const link = document.querySelector('#scripts .jump');
+        if (link) {
+          location.replace(link.href);
+          return;
+        }
+      }
+      details.open = location.hash === '#recent' && !details.hidden;
+      measure();
+      sync();
+    }
+    if (details) {
+      const ro = new ResizeObserver(measure);
+      ro.observe(details.querySelector('ul'));
+      for (const li of document.querySelectorAll('[data-essay]')) ro.observe(li);
+      details.addEventListener('toggle', () => {
+        measure();
+        sync();
+      });
+      details.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && details.open) {
+          details.open = false;
+          details.querySelector('summary').focus();
+        }
+      });
+      window.addEventListener('hashchange', restore);
+    }
+    restore();
+    window.addEventListener('pageshow', restore);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) refresh();
+    });
+  })();
+</script>

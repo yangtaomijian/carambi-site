@@ -4,12 +4,13 @@ Carambi is a static Astro site deployed at the root of `https://carambi.com/`. T
 
 ## Routes and components
 
-- `src/pages/index.astro` and `src/pages/zh/index.astro` render the shared `Home.astro` component at `/` and `/zh/`. Keep the homepage anchors `#hero-title`, `#about`, `#about-title`, `#guides` and `#guides-title` stable. The `#scripts` fragment opens video transcripts.
+- `src/pages/index.astro` and `src/pages/zh/index.astro` render the shared `Home.astro` component at `/` and `/zh/`. Keep the homepage anchors `#hero-title`, `#about`, `#about-title`, `#guides` and `#guides-title` stable. `#recent` opens recent additions. Existing `#scripts` links lead to the transcript section of the directory.
+- `src/pages/zh/read/index.astro` generates `/zh/read/`. `#scripts` and `#beyond` identify nonempty sections. Each text links back to `#item-<slug>`. Browser Back restores the previous list and briefly highlights the selected row. The selection lives in the history entry.
 - `src/pages/zh/read/[slug].astro` generates one page per text at `/zh/read/<slug>/`. Both homepages link to the same text. The optional `?from=en` selects the return language. It stays out of canonical URLs.
 - `SiteHead.astro` provides metadata and restores the saved theme before the page renders. `ThemeToggle.astro` supplies the button and icon. The `carambi-tone` storage key holds `light` or `dark`. With no saved value the page follows the system. Clearing the key and reloading restores that behaviour.
-- `src/styles/home.css` shares the grid measurements with the dark desktop background. At 820 CSS pixels and below the guide section carries its own background. Check both sides of that breakpoint with the transcript list open. Keep the dark theme colour in `SiteHead.astro` in sync with the top of each page.
+- `src/styles/home.css` shares the grid measurements with the dark desktop background. At 820 CSS pixels and below the guide section carries its own background. Check both sides of that breakpoint with recent additions expanded. Keep the dark theme colour in `SiteHead.astro` in sync with the top of each page.
 - `public/favicon.svg` responds to the browser’s preferred colour scheme. Each page links to `/favicon.svg` with a version derived from the SVG bytes. After a change, check the new version in the built HTML and the icon on light and dark tab bars. A pinned tab may keep its own cached copy.
-- `src/pages/404.astro` has links to both homepages. The crawler policy lives in `src/data/robots.txt`. The generated sitemap includes the two homepages and all published texts.
+- `src/pages/404.astro` has links to both homepages. The crawler policy lives in `src/data/robots.txt`. The generated sitemap includes both homepages, the directory and all published texts.
 
 ## Update a guide
 
@@ -26,6 +27,8 @@ Store each text in `content/<slug>.json` as UTF-8. Slugs use lowercase ASCII let
 | `title`, `by`, `blocks` | Title, author and ordered text blocks |
 | `id`, `level`, `text` | Stable block ID, heading level and single-line plain text. Use 0 for a paragraph, 2 for a heading and 3 for an essay subheading |
 | `writtenOn` | Essay writing date |
+| `relatedVideo` | For a series essay, an object with `series`, `num` and `url` matching the original video |
+| `abstract`, `keywords`, `notice` | Series essay summary and keywords as strings, with an optional note |
 | `series`, `num`, `url`, `originalDate` | Video series, positive episode number, Bilibili URL and original video date |
 | `at`, `stamp` | Video chapter start in integer seconds and the corresponding mm:ss. Start the first chapter at zero and increase times in order |
 | `gap` | Optional video paragraph link back to a passage in the original. Its fields are `st` in seconds, `stamp` and `label` |
@@ -36,7 +39,9 @@ Add the slug, SHA-256 digest of the JSON file and web publication date to `conte
 shasum -a 256 content/beginning.json
 ```
 
-The manifest drives the homepages, reading routes, related links, sharing images and sitemap. Within a series the episode number determines reading order.
+The manifest drives the homepages, reading routes, related links, sharing images and sitemap. The directory groups texts by form and then by series in order of first appearance in the manifest. Episode numbers set the reading order within each group. A series essay and a transcript have independent entries and dates. The site links them when the series, episode and video URL all match.
+
+`Freshness.astro` counts 14 calendar days from `publishedOn`, including the publication day, using Shanghai time. Editing a text or changing its original video date does not restart the window. The browser recalculates badges at midnight and when a page is restored. No rebuild is needed for expiry. When testing, check the day before and after expiry, overlapping dates and the empty state. The manifest lists public texts only. A future date cannot hide a file from the static site.
 
 ## Fonts and sharing
 
@@ -69,7 +74,7 @@ npm run test:browser
 npm run preview
 ```
 
-The build checks source paths, fonts, metadata, internal links and generated files. `npm test` repeats the static checks against `dist/`. Browser tests cover responsive layout, language-specific guide destinations, theme persistence, keyboard controls, chapters and browser history.
+The build checks source paths, fonts, metadata, internal links and generated files. `npm test` repeats the static checks against `dist/`. Browser tests cover responsive layout, language-specific guide destinations, theme persistence, keyboard controls, chapters, recent additions, directory navigation and browser history.
 
 `scripts/files.json` lists site source files. Update it when adding or removing a component or another source file. Text filenames come from the publication manifest. Static assets are listed in `scripts/boundary.mjs`. Stray files in the source tree, including Finder metadata, can cause a build failure.
 

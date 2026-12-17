@@ -1,6 +1,6 @@
 # Carambi
 
-[Carambi](https://carambi.com/) is 杨桃’s personal website. It’s home to game guides, [essays](https://carambi.com/zh/read/beginning/) and [video transcripts](https://carambi.com/zh/#scripts).
+[Carambi](https://carambi.com/) is 杨桃’s personal website. It’s home to game guides, [essays and video transcripts](https://carambi.com/zh/read/).
 
 The [English](https://carambi.com/) and [Chinese](https://carambi.com/zh/) homepages each link to guides in that language. The essays and transcripts are currently in Chinese.
 

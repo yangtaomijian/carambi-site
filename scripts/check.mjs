@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { checkSource, assets, files } from './boundary.mjs';
-import { works, published, fonts, fontRoot, digest } from '../src/lib/editions.mjs';
+import {
+  works,
+  published,
+  fonts,
+  fontRoot,
+  digest,
+  catalog,
+  videoOf,
+  sections,
+  counterpart,
+} from '../src/lib/editions.mjs';
 import { cardPath, cardAlt } from '../src/lib/share.mjs';
 
 checkSource();
@@ -13,7 +23,7 @@ const dir = 'dist';
 const bytes = (p) => readFileSync(dir + '/' + p);
 const html = (p) => bytes(p).toString('utf8');
 const pageFor = (p) => (p.endsWith('/') ? p.slice(1) + 'index.html' : p.slice(1));
-const pages = ['/', '/zh/', ...works.map((w) => w.path), '/404.html'];
+const pages = ['/', '/zh/', catalog, ...works.map((w) => w.path), '/404.html'];
 const rendered = files(dir);
 const latin = ['newsreader-latin-standard-normal', 'source-sans-3-latin-wght-normal'].map((prefix) => {
   const matches = rendered.filter(
@@ -48,7 +58,7 @@ for (const f of ['social/carambi-en.png', 'social/carambi-zh.png', ...cards]) {
 assert.equal(html('robots.txt'), readFileSync('src/data/robots.txt', 'utf8'));
 assert.deepEqual(
   [...html('sitemap.xml').matchAll(/<loc>([^<]*)<\/loc>/g)].map((x) => x[1]),
-  ['/', '/zh/', ...published.map((w) => w.path)].map((p) => origin + p),
+  ['/', '/zh/', catalog, ...published.map((w) => w.path)].map((p) => origin + p),
 );
 const allowedExternal = new Set([
   'https://space.bilibili.com/348946100/',
@@ -64,7 +74,8 @@ for (const g of guides)
       allowedExternal.add(item.url);
     }
 for (const w of works)
-  if (w.url) {
+  if (w.relatedVideo) allowedExternal.add(w.relatedVideo.url);
+  else if (w.url) {
     allowedExternal.add(w.url);
     for (const b of w.blocks) if (b.level || b.gap) allowedExternal.add(w.url + '?t=' + (b.at ?? b.gap.st));
   }
@@ -122,7 +133,7 @@ for (const path of pages) {
         doc.includes('name="twitter:image" content="' + card + '"'),
     );
   }
-  assert.equal((doc.match(/rel="alternate"/g) || []).length, w || missing ? 0 : 3);
+  assert.equal((doc.match(/rel="alternate"/g) || []).length, w || missing || path === catalog ? 0 : 3);
   if (w) {
     const data = JSON.parse(doc.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1]);
     assert.equal(data.image, origin + '/' + cardPath(w));
@@ -131,11 +142,29 @@ for (const path of pages) {
     assert.equal(data.mainEntityOfPage, origin + path);
     assert.equal(data.datePublished, w.publishedOn);
     assert.equal(data.dateCreated, w.writtenOn);
-    assert.equal(data.isBasedOn, w.url);
+    assert.equal(data.isBasedOn, videoOf(w)?.url);
     assert(doc.includes('property="article:published_time" content="' + w.publishedOn + '"'));
     assert.equal(doc.includes('property="og:locale:alternate"'), false);
     for (const b of w.blocks) assert(anchors.get(path).has(b.id));
+    assert(doc.includes('href="' + catalog + '#item-' + w.slug + '"'));
+    const mate = counterpart(w);
+    assert.equal(doc.includes('class="mate"'), !!mate);
+    if (mate) assert(doc.includes('class="mate" href="' + mate.path + '"'));
+  } else if (path === catalog) {
+    for (const item of works) {
+      assert(anchors.get(path).has('item-' + item.slug));
+      assert.equal(doc.split('href="' + item.path + '"').length, 2);
+    }
+    assert.equal((doc.match(/data-published="/g) || []).length, works.length);
+    for (const id of ['scripts', 'beyond'])
+      assert.equal(
+        anchors.get(path).has(id),
+        sections.some((s) => s.id === id),
+      );
   } else if (!missing) {
+    for (const section of sections)
+      assert(doc.includes('href="' + catalog + (en ? '?from=en' : '') + '#' + section.id + '"'));
+    assert.equal((doc.match(/data-published="/g) || []).length, works.length);
     for (const id of ['guides', 'guides-title', 'about', 'about-title', 'hero-title'])
       assert(anchors.get(path).has(id));
     for (const [language, to] of [

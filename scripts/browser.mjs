@@ -1,7 +1,7 @@
 import { chromium, webkit } from 'playwright';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { works, episodes } from '../src/lib/editions.mjs';
+import { works, catalog, sections, counterpart, videoOf } from '../src/lib/editions.mjs';
 import { cardAlt } from '../src/lib/share.mjs';
 import { serve } from './serve.mjs';
 
@@ -14,8 +14,13 @@ const waitForLayout = (p) =>
   });
 const size = (width) => ({ width, height: width === 320 ? 640 : width <= 430 ? 844 : 900 });
 const homes = ['/', '/zh/'];
-const pages = [...homes, ...works.map((w) => w.path), '/404.html'];
-const series = episodes.length > 0;
+const pages = [...homes, catalog, ...works.map((w) => w.path), '/404.html'];
+const day = 86400000;
+const publication = (w) => Date.parse(w.publishedOn + 'T00:00:00+08:00');
+const latest = Math.max(...works.map(publication));
+const current = works
+  .filter((w) => latest - publication(w) < 14 * day)
+  .sort((a, b) => publication(b) - publication(a));
 const paperFor = (tone, home) =>
   tone === 'light' ? 'rgb(251, 249, 243)' : home ? 'rgb(38, 35, 32)' : 'rgb(32, 30, 28)';
 
@@ -55,6 +60,7 @@ async function run(engine) {
     back: 0,
     deep: 0,
     homeThemes: 0,
+    updates: 0,
   };
   const problems = [];
   try {
@@ -101,8 +107,10 @@ async function run(engine) {
           ['.word', '.sign'],
           ['.identity', '.fruit'],
           ['.writing', '.guide-list'],
+          ['.heading2', '.updates:not([hidden]) summary'],
           ['.byline', 'h1'],
           ['.credit', '.scope'],
+          ['.credit .video-date', '.credit .sources'],
         ]) {
           if (overlap(get(a), get(b))) errors.push(a + ' and ' + b);
         }
@@ -126,10 +134,18 @@ async function run(engine) {
           )
             errors.push('guide version alignment');
         }
+        for (const n of document.querySelectorAll('.jump,.volume,.quick')) {
+          const r = rect(n);
+          if (!r.width) continue;
+          if (r.height < 44) errors.push('small target ' + n.className);
+          const parts = [...n.children].map(rect);
+          if (parts.some((a, i) => parts.slice(i + 1).some((b) => overlap(a, b))))
+            errors.push('overlap in ' + n.className);
+        }
         for (const n of document.querySelectorAll('.chapter'))
           if (overlap(rect(n.firstElementChild), rect(n.lastElementChild))) errors.push('timestamp');
         for (const n of document.querySelectorAll(
-          'a:not(.skip),summary,button:not([hidden]),.sign,.fruit,h1,.chapter,.words',
+          'a:not(.skip),summary,button:not([hidden]),.sign,.fruit,h1,.chapter,.words,.video-date,.sources',
         )) {
           const r = rect(n);
           if (r.width && (r.right > innerWidth + 1 || r.left < -1)) errors.push('edge ' + n.className);
@@ -157,6 +173,7 @@ async function run(engine) {
       });
       assert.deepEqual(issues, [], label + ' ' + JSON.stringify(issues));
     };
+    if (works.length) await p.clock.setFixedTime(latest);
     for (const path of pages) {
       await go(path);
       const work = works.find((w) => w.path === path);
@@ -219,37 +236,103 @@ async function run(engine) {
         assert.equal(await p.locator('.fruit svg').getAttribute('viewBox'), '0 0 365 290');
         await click('[data-switch]', pair);
         await click('[data-switch]', home);
-        if (series) {
-          const details = p.locator('#scripts');
-          assert(!(await details.evaluate((n) => n.open)));
-          const pos = await p
-            .locator('.row')
-            .first()
-            .evaluate((el) => el.getBoundingClientRect().top + scrollY);
-          await p.focus('#scripts summary');
+        const suffix = en ? '?from=en' : '';
+        const index = catalog + suffix;
+        assert.equal(await p.locator('.writing .group').count(), sections.length);
+        if (current.length) {
+          const details = p.locator('#recent');
+          const isOpen = () => details.evaluate((n) => n.open);
+          assert(await details.isVisible());
+          assert(!(await isOpen()));
+          const guideY = () =>
+            p
+              .locator('.row')
+              .first()
+              .evaluate((el) => el.getBoundingClientRect().top + scrollY);
+          const pos = await guideY();
+          await p.focus('#recent summary');
           await p.keyboard.press('Enter');
-          await p.waitForURL(origin + home + '#scripts');
+          await p.waitForURL(origin + home + '#recent');
           await check('open ' + home + ' ' + width);
+          if (width === 390) {
+            await p.setViewportSize(size(320));
+            await p.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+            await check('recent ' + home + ' 320 zoom 200');
+            await p.evaluate(() => document.documentElement.style.removeProperty('font-size'));
+            await p.setViewportSize(size(width));
+            await waitForLayout(p);
+          }
+          assert.deepEqual(
+            await p
+              .locator('#recent li:not([hidden])')
+              .evaluateAll((rows) => rows.map((el) => el.dataset.slug)),
+            current.map((w) => w.slug),
+          );
+          const dates = new Set(current.map((w) => w.publishedOn));
+          assert.equal(await p.locator('.web-day:visible').count(), dates.size > 1 ? current.length : 0);
+          for (const w of current)
+            assert.equal(await p.locator('.writing a[href="' + w.path + suffix + '"]:visible').count(), 1);
+          for (const section of sections) {
+            const items = section.groups.flatMap((g) => g.entries).filter((w) => current.includes(w));
+            assert.equal(await p.locator('#' + section.id + ' .signal').isVisible(), items.length > 0);
+          }
           await p.emulateMedia({ colorScheme: 'dark' });
           await waitForLayout(p);
           await checkPaper(p, 'dark', true);
           await p.emulateMedia({ colorScheme: 'light' });
-          const newY = await p
-            .locator('.row')
-            .first()
-            .evaluate((el) => el.getBoundingClientRect().top + scrollY);
-          assert(width > 820 ? pos === newY : newY > pos);
-          await click('[data-switch]', pair + '#scripts');
-          assert(await details.evaluate((n) => n.open));
-          await click('[data-switch]', home + '#scripts');
-          await click('#scripts summary', home);
-          assert(!(await details.evaluate((n) => n.open)));
+          const newY = await guideY();
+          assert(width > 820 ? pos === newY : newY > pos, 'Guide position ' + pos + ' -> ' + newY);
+          await click('[data-switch]', pair + '#recent');
+          assert(await isOpen());
+          await click('[data-switch]', home + '#recent');
+          await click('#recent .quick:visible >> nth=0', current[0].path + suffix);
+          await p.goBack();
+          await p.waitForURL(origin + home + '#recent');
+          await waitForLayout(p);
+          assert(await isOpen());
+          await p.focus('#recent summary');
+          await p.keyboard.press('Escape');
+          await p.waitForURL(origin + home);
+          assert(!(await isOpen()));
+          await click('#recent summary', home + '#recent');
+          await click('#recent summary', home);
+          assert(!(await isOpen()));
+          await p.clock.setFixedTime(latest + 14 * day - 1);
+          await go(index);
+          assert.equal(
+            await p.locator('.fresh:visible').count(),
+            current.filter((w) => publication(w) === latest).length,
+          );
+          await p.clock.setFixedTime(latest + 14 * day);
+          await p.evaluate(() => window.dispatchEvent(new Event('pageshow')));
+          assert.equal(await p.locator('.fresh:visible').count(), 0);
+          assert.equal(await p.locator('.volume:visible').count(), works.length);
+          await go(home + '#recent');
+          assert(await details.isHidden());
+          assert.equal(new URL(p.url()).hash, '');
+          assert.equal(await p.locator('.signal:visible').count(), 0);
+          assert.equal(await p.locator('.jump:visible').count(), sections.length);
+          await p.clock.setFixedTime(latest);
+          count.updates++;
+        }
+        if (sections.some((s) => s.id === 'scripts')) {
+          await p.goto(home + '#scripts', { waitUntil: 'commit' });
+          await p.waitForURL(origin + index + '#scripts');
+          await waitForLayout(p);
+          assert(await p.locator('#scripts.shelf').isVisible());
         }
         for (const w of works) {
           await go(home);
-          if (w.series) await click('#scripts summary', home + '#scripts');
-          const target = w.path + (en ? '?from=en' : '');
-          await click('a[href="' + target + '"]', target);
+          const group = w.series ? 'scripts' : w.relatedVideo ? 'beyond' : '';
+          const item = '#item-' + w.slug;
+          const returnPath = group ? index + '#' + group : home;
+          if (group) {
+            await click('#' + group + ' .jump', returnPath);
+            assert.equal(await p.locator('.volume').count(), works.length);
+            assert.equal(await p.locator('.fresh:visible').count(), current.length);
+          }
+          const target = w.path + suffix;
+          await click(group ? item + ' .volume' : '.feature[href="' + target + '"]', target);
           assert.equal(await p.locator('html').getAttribute('lang'), 'zh-CN');
           assert.equal(await p.locator('#heading').textContent(), w.title);
           assert.equal(await p.locator('.brand').getAttribute('href'), home);
@@ -258,16 +341,27 @@ async function run(engine) {
             body.length === w.blocks.length && body.every((t, i) => t === w.blocks[i].text),
             'Text or structure changed at ' + w.path,
           );
-          const returnPath = home + (w.series ? '#scripts' : '');
           await p.goBack();
           await p.waitForURL(origin + returnPath);
           await waitForLayout(p);
-          if (w.series) assert(await p.locator('#scripts').evaluate((n) => n.open));
+          if (group) assert(await p.locator(item + '.here').isVisible(), 'Return to ' + w.slug);
           count.back++;
           await p.goForward();
           await p.waitForURL(origin + target);
-          await click('footer .return', returnPath);
-          if (w.series) assert(await p.locator('#scripts').evaluate((n) => n.open));
+          await click('footer .return', index + item);
+          assert(await p.locator(item + '.here').isVisible());
+          if (w === works[0] && width === 390 && !en) {
+            const reset = await p.locator(item + ' .name').evaluate(async (el) => {
+              const [effect] = el.getAnimations();
+              if (!effect) return false;
+              await effect.finished;
+              const other = document.querySelector('.index .name:not(.here .name)');
+              return !other || getComputedStyle(el).color === getComputedStyle(other).color;
+            });
+            assert(reset, 'The return highlight must clear');
+          }
+          assert.equal(await p.locator('.brand').getAttribute('href'), home);
+          assert.equal(await p.locator('footer .return').getAttribute('href'), home);
           count.reads++;
         }
       }
@@ -295,12 +389,18 @@ async function run(engine) {
         const y = await p.locator('#' + h.id).evaluate((e) => e.getBoundingClientRect().top);
         assert(y >= -1 && y < size(width).height - 60, 'Direct link missed ' + w.slug + ' ' + h.id + ' ' + y);
         count.deep++;
-        if (w.series) {
-          assert.deepEqual(
-            await p.locator('.moment').evaluateAll((els) => els.map((a) => a.href)),
-            heads.map((b) => w.url + '?t=' + b.at),
-          );
-          assert.equal(await p.locator('.source').getAttribute('href'), w.url);
+        const mate = counterpart(w);
+        assert.deepEqual(
+          await p.locator('.mate').evaluateAll((links) => links.map((a) => a.getAttribute('href'))),
+          mate ? [mate.path] : [],
+        );
+        if (videoOf(w)) {
+          if (w.series)
+            assert.deepEqual(
+              await p.locator('.moment').evaluateAll((els) => els.map((a) => a.href)),
+              heads.map((b) => w.url + '?t=' + b.at),
+            );
+          assert.equal(await p.locator('.source').getAttribute('href'), videoOf(w).url);
           const expectedLinks = await p
             .locator('[data-reading]')
             .evaluateAll((all) => all.map((a) => a.getAttribute('href')));

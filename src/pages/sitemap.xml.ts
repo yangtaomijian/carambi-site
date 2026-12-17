@@ -1,8 +1,8 @@
 import type { APIRoute } from 'astro';
-import { published } from '../lib/editions.mjs';
+import { published, catalog } from '../lib/editions.mjs';
 
 export const GET: APIRoute = ({ site }) => {
-  const paths = ['/', '/zh/', ...published.map((w) => w.path)];
+  const paths = ['/', '/zh/', catalog, ...published.map((w) => w.path)];
   const entries = paths.map((path) => '  <url><loc>' + new URL(path, site).href + '</loc></url>');
   return new Response(
     [

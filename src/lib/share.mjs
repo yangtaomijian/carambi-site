@@ -3,6 +3,8 @@ import { digest, issue } from './editions.mjs';
 const templateVersion = 1;
 
 export function caption(work) {
+  if (work.relatedVideo)
+    return ['视频之外', work.relatedVideo.series, issue(work.relatedVideo.num)].join(' · ');
   return work.series ? [work.series, issue(work.num), '视频文字稿'].join(' · ') : '文章';
 }
 export function cardAlt(work) {

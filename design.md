@@ -22,7 +22,11 @@ The left column holds the wordmark, signature, links, engraving and writing. Gui
 
 In light mode both columns share one sheet of warm white. In dark mode a change of background falls in the gutter and continues to the bottom of the page. On small screens the darker field starts just above the guide heading and reaches both edges. The two sections grow independently. Leave the space below the shorter section open.
 
-Essays link directly by title. Video transcripts share a disclosure that shows the available series and number of texts. Opening it reveals each series, episode and original title. The guide list stays in place on desktop and moves down on narrow screens. Returning from a transcript reopens the list. Empty sections disappear.
+A standalone essay links directly by title. Series essays and transcripts each have one link to their section of the reading directory. Each link shows the number of published texts and marks recent additions. Empty sections stay out of view.
+
+The recent list opens in place. It shows the newest additions first, with dates when the list spans more than one publication day. A featured essay appears only once while the list is open. The guide list stays in place on desktop and moves down on narrow screens.
+
+The reading directory groups works by form, then by series and episode. A transcript and an essay from the same episode can appear independently. When both exist, each links to the other. Returning to the directory briefly highlights the title in the accent colour before it returns to the usual text colour. With reduced motion the colour resets in one step.
 
 Each guide row is one link. The name sits on the left and the coverage version aligns with the right edge. In a narrow column the version moves below the name. Both fields and the destination come from the current language’s edition. Guides without that edition are absent. Visitors switch languages once, beside the signature.
 
@@ -32,7 +36,7 @@ The English homepage identifies writing in Chinese before readers open it. Title
 
 The reading column is at most 48 em wide. Body text ranges from 18 to 20 CSS pixels at default settings, with a line height of 1.7. Paragraphs start flush left. Headings, paragraph breaks and punctuation follow the text.
 
-Newsreader sets the italic wordmark and the upright English game titles. Noto Serif SC sets Chinese essay titles on the homepage. Controls use Source Sans 3 and system sans fonts. The reading face pairs LXGW WenKai with Georgia. Numerals use Charter or Times New Roman when available, with Newsreader as the fallback.
+Newsreader sets the italic wordmark and the upright English game titles. Noto Serif SC sets Chinese titles in the writing list and directory. Controls use Source Sans 3 and system sans fonts. The reading face pairs LXGW WenKai with Georgia. Numerals use Charter or Times New Roman when available, with Newsreader as the fallback.
 
 An essay shows its writing date beside the author. A transcript gives the series, episode, author and original video date. The contents menu stays within the text. Timestamps lead to the original video, including passages where the narration relies on dialogue. The end of a transcript may link to neighbouring episodes and a related essay section.
 
@@ -46,4 +50,4 @@ Keep the book title marks with the enclosed words and avoid splitting English wo
 
 The same half-filled circle switches between light and dark. It sits after the links beside the signature on both homepages and next to the contents menu on reading pages. The site follows the system until a reader chooses a theme. That choice carries across languages and reading pages in the same browser.
 
-Links and buttons have visible keyboard focus. Enter or Space activates the theme button. Escape closes the reading menu. Without JavaScript, system colours, page links and the native disclosures remain available.
+Links and buttons have visible keyboard focus. Enter or Space activates the theme button. Escape closes the reading menu or recent list. Without JavaScript the directory, individual texts, system colours and native contents menu remain available.
