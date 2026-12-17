@@ -943,6 +943,14 @@ details:not([open]) > nav {
   color: var(--text);
 }
 @media (max-width: 740px) {
+  .essay #text table:has(th:nth-child(3):last-child) :is(th, td) {
+    min-width: min(2.4em, 25vw);
+    padding-inline: min(0.65em, 1.4vw);
+  }
+  .essay #text tr > :first-child:nth-last-child(3) {
+    width: 24%;
+    text-wrap: balance;
+  }
   .credit .sources {
     margin: 0;
     column-gap: 1.15rem;
