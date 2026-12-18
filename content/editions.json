@@ -16,8 +16,13 @@
   },
   {
     "slug": "maru-01",
-    "sha256": "a69d663a42f34c3c4b1be2744eb50330337a019e0ac039049fafc03d30d77413",
+    "sha256": "004b3a59d78baa4180131dc298292d4db249183b8ef4d85cfd96cd0d08639e7a",
     "publishedOn": "2026-12-13"
+  },
+  {
+    "slug": "maru-02",
+    "sha256": "9b825e3e01f2e2fdd7ac1859b5654026af714de9064b75ac73914fc204bdc720",
+    "publishedOn": "2026-12-18"
   },
   {
     "slug": "beyond-fvn-01",
@@ -28,5 +33,10 @@
     "slug": "beyond-fvn-02",
     "sha256": "5037fb35940e2a2c7b47a670146be0be9d647606a4f9030717f46cc4b32e3a67",
     "publishedOn": "2026-12-17"
+  },
+  {
+    "slug": "beyond-maru-01",
+    "sha256": "569cb1d3bbd90d55214ad7b5cf5c083f144d3854dd920e1545b0ee55f7a02838",
+    "publishedOn": "2026-12-18"
   }
 ]
