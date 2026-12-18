@@ -93,12 +93,25 @@ for (const path of pages) {
   const w = works.find((item) => item.path === path);
   const missing = path === '/404.html';
   const en = path === '/' || missing;
+  const externalScripts = [...doc.matchAll(/<script\b[^>]*\ssrc\s*=\s*(?:"([^"]+)"|\x27([^\x27]+)\x27|([^\s>]+))[^>]*>/gi)];
+  assert.deepEqual(
+    externalScripts.map((m) => m[1] ?? m[2] ?? m[3]),
+    missing ? [] : ['https://static.cloudflareinsights.com/beacon.min.js'],
+    'Only the main-site analytics beacon may load: ' + path,
+  );
+  if (!missing) {
+    assert.match(
+      externalScripts[0][0],
+      /\bdata-cf-beacon="\{&quot;token&quot;:&quot;[a-f0-9]{32}&quot;\}"/,
+    );
+  }
+
   assert.equal((doc.match(/rel="icon"/g) || []).length, 1);
   assert(doc.includes('rel="icon" type="image/svg+xml" href="' + icon + '"'));
   assert(doc.includes('lang="' + (en ? 'en' : 'zh-CN') + '"'));
   assert.equal((doc.match(/<h1\b/g) || []).length, 1);
   assert(
-    !/(?:file:\/\/|\/Users\/|\.obsidian\/|\/private\/tmp\/|localhost:|127\.0\.0\.1:|sourceMappingURL=|\.srt\b|BEGIN [A-Z ]*PRIVATE KEY|github_pat_|<iframe\b|<script[^>]*\ssrc=|<video\b|<audio\b)/i.test(
+    !/(?:file:\/\/|\/Users\/|\.obsidian\/|\/private\/tmp\/|localhost:|127\.0\.0\.1:|sourceMappingURL=|\.srt\b|BEGIN [A-Z ]*PRIVATE KEY|github_pat_|<iframe\b|<video\b|<audio\b)/i.test(
       doc,
     ),
     'Unexpected content ' + path,

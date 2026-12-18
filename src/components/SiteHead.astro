@@ -172,3 +172,13 @@ const article = work
     )}
   </>
 )}
+
+{!missing && import.meta.env.PROD && (
+  <script
+    is:inline
+    type="module"
+    async
+    src="https://static.cloudflareinsights.com/beacon.min.js"
+    data-cf-beacon={JSON.stringify({ token: '1976b0409db740deaa505cef2d6baf95' })}
+  ></script>
+)}

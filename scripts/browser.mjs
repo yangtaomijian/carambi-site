@@ -71,6 +71,14 @@ async function run(engine) {
     });
     await ctx.route('**/*', (route) => {
       if (new URL(route.request().url()).origin === origin) return route.continue();
+      // Keep the test offline and never send preview visits to production analytics.
+      if (route.request().url() === 'https://static.cloudflareinsights.com/beacon.min.js') {
+        return route.fulfill({
+          contentType: 'application/javascript',
+          headers: { 'access-control-allow-origin': '*' },
+          body: 'export {};',
+        });
+      }
       problems.push('unexpected outbound request');
       return route.abort();
     });
