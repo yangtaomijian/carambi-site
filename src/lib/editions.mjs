@@ -82,13 +82,14 @@ export function validate(work) {
   const film = 'series' in work;
   const research = 'relatedVideo' in work;
   const fields = film
-    ? 'num url series originalDate'
+    ? 'num url series originalDate' + ('part' in work ? ' part' : '')
     : research
       ? 'writtenOn relatedVideo abstract keywords' + ('notice' in work ? ' notice' : '')
       : 'writtenOn';
   strictKeys(work, 'title by blocks ' + fields);
   text(work.title);
   text(work.by);
+  if (film && 'part' in work) assert(Number.isSafeInteger(work.part) && work.part > 0, 'Invalid part');
   if (film) date(work.originalDate);
   else date(work.writtenOn);
   if (research) {
@@ -188,12 +189,16 @@ function bySeries(items) {
     const { series, num } = videoOf(w);
     if (!groups.has(series)) groups.set(series, []);
     const row = groups.get(series);
-    assert(!row.some((v) => videoOf(v).num === num), 'Duplicate episode in one section');
+    for (const other of row) {
+      if (videoOf(other).num !== num) continue;
+      assert(w.part && other.part && w.part !== other.part, 'Duplicate episode in one section');
+      assert(other.url !== w.url, 'Reused video in split episode');
+    }
     row.push(w);
   }
   return Array.from(groups, ([name, entries]) => ({
     name,
-    entries: entries.sort((a, b) => videoOf(a).num - videoOf(b).num),
+    entries: entries.sort((a, b) => videoOf(a).num - videoOf(b).num || (a.part ?? 0) - (b.part ?? 0)),
   }));
 }
 export const seriesEssays = bySeries(works.filter((w) => w.relatedVideo));

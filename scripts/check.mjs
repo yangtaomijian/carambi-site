@@ -11,6 +11,7 @@ import {
   videoOf,
   sections,
   counterpart,
+  episodes,
 } from '../src/lib/editions.mjs';
 import { cardPath, cardAlt } from '../src/lib/share.mjs';
 
@@ -163,7 +164,25 @@ for (const path of pages) {
     const mate = counterpart(w);
     assert.equal(doc.includes('class="mate"'), !!mate);
     if (mate) assert(doc.includes('class="mate" href="' + mate.path + '"'));
+    if (w.series) {
+      const series = episodes.filter((v) => v.series === w.series);
+      const index = series.indexOf(w);
+      const expected = [];
+      for (const step of [-1, 1]) {
+        const other = series[index + step];
+        if (!other) continue;
+        const same = other.num === w.num;
+        assert(step * (same ? other.part - w.part : other.num - w.num) > 0, 'Incorrect reading order');
+        expected.push([other.path, w.series + '　' + (step < 0 ? '上一' : '下一') + (same ? '篇' : '期')]);
+      }
+      const links = doc.matchAll(/<a href="([^"]+)" data-reading><span class="hint">([^<]+)<\/span>/g);
+      const actual = [...links].filter(([, href]) => href !== mate?.path).map(([, href, hint]) => [href, hint]);
+      assert.deepEqual(actual, expected, 'Incorrect transcript navigation at ' + path);
+    }
   } else if (path === catalog) {
+    const rows = [...doc.matchAll(/id="item-([^"]+)"/g)].map((m) => m[1]);
+    const ordered = episodes.map((v) => v.slug);
+    assert.deepEqual(rows.filter((slug) => ordered.includes(slug)), ordered, 'Transcript directory order');
     for (const item of works) {
       assert(anchors.get(path).has('item-' + item.slug));
       assert.equal(doc.split('href="' + item.path + '"').length, 2);

@@ -253,7 +253,9 @@ const date = writtenOn?.split('-').map(Number);
             <a href={other.path} data-reading>
               <span class="hint">
                 {research && '视频之外　·　'}
-                {video.series}　{videoOf(other).num < video.num ? '上一期' : '下一期'}
+                {video.series}　{videoOf(other).num === video.num
+                  ? other.part < work.part ? '上一篇' : '下一篇'
+                  : videoOf(other).num < video.num ? '上一期' : '下一期'}
               </span>
               <span class="subject">
                 <Title text={other.title} />

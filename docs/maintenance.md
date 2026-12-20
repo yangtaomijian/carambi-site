@@ -30,8 +30,11 @@ Store each text in `content/<slug>.json` as UTF-8. Slugs use lowercase ASCII let
 | `relatedVideo` | For a series essay, an object with `series`, `num` and `url` matching the original video |
 | `abstract`, `keywords`, `notice` | Series essay summary and keywords as strings, with an optional note |
 | `series`, `num`, `url`, `originalDate` | Video series, positive episode number, Bilibili URL and original video date |
+| `part` | Optional positive integer for a transcript in a multi-part episode. Give each part its own title, slug, video URL and dates |
 | `at`, `stamp` | Video chapter start in integer seconds and the corresponding mm:ss. Start the first chapter at zero and increase times in order |
 | `gap` | Optional video paragraph link back to a passage in the original. Its fields are `st` in seconds, `stamp` and `label` |
+
+For a multi-part episode, keep the same `series` and `num` across all its transcripts. Give each a distinct `part` in reading order and include the part name in the title. Do not mix split and unsplit transcripts for one episode. Add only the parts ready to publish. The directory and footer follow episode and part order, while recent additions follow `publishedOn`. A series essay can still link to the matching video independently.
 
 Research articles may replace a level 0 block's `text` with one of these fields. Use `runs` for an ordered array of strings, `{ "label": "...", "href": "https://..." }` citations and `{ "code": "..." }` identifiers. Use `table` for rows of cells with a header row, or `quote` for a list of quoted paragraphs. An optional `note` on a text or runs paragraph points to a separate footnote paragraph by ID. Each footnote has one reference. Keep plain text free of Markdown and HTML.
 
