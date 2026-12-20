@@ -287,7 +287,8 @@ a {
   grid-template-areas: 'identity guides' 'fruit guides' 'writing guides';
   grid-template-rows: auto 1fr auto;
   --logo: clamp(4.9rem, 7.22vw, 6.56rem);
-  padding-top: clamp(3.8rem, 13vh, 9rem);
+  --cover-top: clamp(3.8rem, 13vh, 9rem);
+  padding-top: var(--cover-top);
 }
 :root .identity {
   display: grid;
@@ -842,6 +843,14 @@ a {
   .cover:has(.updates[open]) .guide-list {
     max-height: calc(100% - var(--expanded, 0px));
     min-height: min-content;
+  }
+  /* Keep the last scroll position inside the grid without clipping the guide heading. */
+  .cover[data-guides-fit]:has(.updates[open]) {
+    padding-bottom: min(6rem, var(--guide-room));
+  }
+  .cover[data-guides-fit]:has(.updates[open]) .guide-list {
+    position: sticky;
+    top: min(var(--cover-top), var(--guide-room));
   }
 }
 .updates:not([open]) ul {

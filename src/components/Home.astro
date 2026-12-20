@@ -188,5 +188,23 @@ const target = (path: string) => path + (en ? '?from=en' : '');
       </section>
     </main>
     <Freshness />
+    <script is:inline>
+      (() => {
+        const writing = document.querySelector('.writing');
+        if (!writing) return;
+        const cover = document.querySelector('.cover');
+        const guides = document.getElementById('guides');
+        function fitGuides() {
+          // Leave room above and below every link, including after text zoom.
+          const room = (innerHeight - guides.getBoundingClientRect().height) / 2;
+          cover.toggleAttribute('data-guides-fit', room >= 16);
+          cover.style.setProperty('--guide-room', room + 'px');
+        }
+        // The recent list sizes the guides. Observing the guides themselves
+        // would feed that change back into the same resize cycle.
+        new ResizeObserver(fitGuides).observe(writing);
+        window.addEventListener('resize', fitGuides);
+      })();
+    </script>
   </body>
 </html>

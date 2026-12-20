@@ -20,11 +20,13 @@ The tab icon uses a transparent silhouette of the whole fruit. A leaf and two op
 
 The left column holds the wordmark, signature, links, engraving and writing. Guides occupy the right column. The page grows to 1140 CSS pixels. At 820 pixels and below, the engraving sits beside the identity and the writing comes before the guides.
 
-In light mode both columns share one sheet of warm white. In dark mode a change of background falls in the gutter and continues to the bottom of the page. On small screens the darker field starts just above the guide heading and reaches both edges. The two sections grow independently. Leave the space below the shorter section open.
+In light mode both columns share one sheet of warm white. In dark mode a change of background falls in the gutter and continues to the bottom of the page. On small screens the darker field starts just above the guide heading and reaches both edges. The two sections grow independently.
 
 A standalone essay links directly by title. Series essays and transcripts each have one link to their section of the reading directory. Each link shows the number of published texts and marks recent additions. Empty sections stay out of view.
 
-The recent list opens in place. It shows the newest additions first, with dates when the list spans more than one publication day. A featured essay appears only once while the list is open. The guide list stays in place on desktop and moves down on narrow screens.
+The recent list opens in place. It shows the newest additions first, with dates when the list spans more than one publication day. A featured essay appears only once while the list is open.
+
+On desktop, expanding recent additions preserves the guide rows' height. As the reader scrolls, the guide list stops near the top if the entire list fits with at least 16 CSS pixels above and below. It scrolls normally in shorter windows or when the list is closed. At 820 CSS pixels and below, the guides follow the writing in a single column.
 
 The reading directory groups works by form, then by series and episode. A transcript and an essay from the same episode can appear independently. When both exist, each links to the other. Returning to the directory briefly highlights the title in the accent colour before it returns to the usual text colour. With reduced motion the colour resets in one step.
 
