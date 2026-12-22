@@ -37,6 +37,7 @@
   "src/components/Freshness.astro",
   "src/components/Home.astro",
   "src/components/Next.astro",
+  "src/components/ReadingNav.astro",
   "src/components/SiteHead.astro",
   "src/components/ThemeToggle.astro",
   "src/components/Title.astro",

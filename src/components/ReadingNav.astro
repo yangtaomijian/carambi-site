@@ -1,0 +1,458 @@
+---
+import { videoOf, partTitle } from '../lib/editions.mjs';
+const { work, directory } = Astro.props;
+const video = videoOf(work);
+const named = partTitle(work);
+const credit = video ? video.series + ' ' + String(video.num).padStart(2, '0') : '文章';
+const name = named ? named.episode + '（' + named.label + '）' : work.title.split('：')[0];
+---
+
+<aside class="reading-nav" aria-label="随读导航" hidden>
+  <div class="reading-panel">
+    <div class="reading-work">
+      <span>{credit}{work.relatedVideo && ' · 视频之外'}</span>
+      <strong>{name}</strong>
+    </div>
+    <div class="reading-heading">
+      本文章节
+      <span class="reading-count"></span>
+      <button type="button" class="reading-close" aria-label="收起本文章节">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" /></svg>
+      </button>
+    </div>
+    <nav class="reading-list" aria-label="本文章节"></nav>
+    <button type="button" class="reading-back" hidden>回到刚才</button>
+  </div>
+  <button type="button" class="reading-open" aria-haspopup="dialog" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12" /></svg>
+    <span>
+      <span class="reading-label">本文章节 · <span class="reading-count"></span></span>
+      <strong class="reading-now"></strong>
+    </span>
+  </button>
+  <div class="reading-actions">
+    <button type="button" class="reading-start"><span aria-hidden="true">↑</span>篇首</button>
+    <a class="reading-directory return" href={directory}>阅读目录</a>
+    <button type="button" class="reading-back" hidden>回到刚才</button>
+    <button type="button" class="reading-end">篇末<span aria-hidden="true">↓</span></button>
+  </div>
+</aside>
+<dialog class="reading-sheet" aria-label="本文章节"></dialog>
+
+<script is:inline>
+  (() => {
+    const reader = document.querySelector('.reading-nav');
+    const sheet = document.querySelector('.reading-sheet');
+    const panel = reader.querySelector('.reading-panel');
+    const list = reader.querySelector('.reading-list');
+    const open = reader.querySelector('.reading-open');
+    const close = reader.querySelector('.reading-close');
+    const first = reader.querySelector('.reading-start');
+    const last = reader.querySelector('.reading-end');
+    const back = reader.querySelector('.reading-actions .reading-back');
+    const panelBack = panel.querySelector('.reading-back');
+    const current = reader.querySelector('.reading-now');
+    const counts = reader.querySelectorAll('.reading-count');
+    const mast = document.querySelector('.mast');
+    const menu = mast.querySelector('.toc');
+    const main = document.querySelector('main');
+    const wide = matchMedia('(min-width: 80rem)');
+    const links = [...menu.querySelectorAll('nav a')].map((link) => link.cloneNode(true));
+    const headings = links.map((a) => document.getElementById(a.hash.slice(1)));
+    if (!links.length || headings.some((h) => !h) || !sheet.showModal) return;
+    list.append(...links);
+    let index = -1;
+    let marker = null;
+    let destination = null;
+    let frame = 0;
+    let width = innerWidth;
+    let position = null;
+    const blocks = [...main.querySelectorAll('article > header, #text > *, .companion, footer')];
+
+    // Keep the first readable block in view when the line length changes.
+    function locate() {
+      let lo = 0, hi = blocks.length - 1;
+      while (lo < hi) {
+        const i = (lo + hi) >> 1;
+        if (blocks[i].getBoundingClientRect().bottom < 22) lo = i + 1;
+        else hi = i;
+      }
+      const node = blocks[lo];
+      const box = node.getBoundingClientRect();
+      return { node, offset: box.top, height: box.height, hash: location.hash,
+        start: scrollY <= 1, end: scrollY + innerHeight >= document.documentElement.scrollHeight - 2 };
+    }
+    function returnTo({ node, offset, height, start, end }) {
+      const box = node.getBoundingClientRect();
+      const relative = offset < 0 && height ? offset * box.height / height : offset;
+      scrollTo(0, start ? 0 : end ? document.documentElement.scrollHeight : scrollY + box.top - relative);
+    }
+
+    // Scroll the list alone. Moving the page here would disturb the reader and native history.
+    function reveal(center = false) {
+      if (index < 0 || !list.clientHeight) return;
+      const item = links[index].getBoundingClientRect();
+      const box = list.getBoundingClientRect();
+      if (center || item.top < box.top + 12 || item.bottom > box.bottom - 12)
+        list.scrollTop += (item.top + item.bottom - box.top - box.bottom) / 2;
+    }
+    function edges() {
+      list.classList.toggle('more-above', list.scrollTop > 2);
+      list.classList.toggle('more-below', list.scrollHeight - list.clientHeight - list.scrollTop > 2);
+    }
+    function follow() {
+      frame = 0;
+      if (width !== innerWidth) {
+        width = innerWidth;
+        if (position && position.hash === location.hash) returnTo(position);
+      }
+      const wasHidden = reader.hidden;
+      reader.hidden = !marker && !sheet.open && mast.getBoundingClientRect().bottom > 0;
+      position = reader.hidden ? null : locate();
+      if (!position) return;
+      const { start, end } = position;
+      const line = Math.min(innerHeight * 0.2, 120);
+      const active = end ? links.length - 1 : Math.max(0,
+        headings.findLastIndex((h) => h.getBoundingClientRect().top <= line));
+      const change = active !== index;
+      if (change) {
+        links[index]?.removeAttribute('aria-current');
+        index = active;
+        links[index].setAttribute('aria-current', 'location');
+        current.textContent = links[index].lastElementChild.textContent;
+        for (const node of counts) node.textContent = (index + 1) + ' / ' + links.length;
+      }
+      first.disabled = start;
+      last.disabled = end;
+      first.hidden = !wide.matches && !!marker && start;
+      last.hidden = !wide.matches && !!marker && end;
+      back.hidden = !marker || (!wide.matches && !start && !end);
+      panelBack.hidden = !marker;
+      if ((change || wasHidden) && (wide.matches || sheet.open)) reveal(wasHidden);
+    }
+    function refresh() {
+      if (!frame) frame = requestAnimationFrame(follow);
+    }
+    function layout() {
+      if (sheet.open) sheet.close();
+      if (wide.matches) reader.prepend(panel);
+      else sheet.append(panel);
+      follow();
+      if (wide.matches) reveal(true);
+    }
+    function jump(bottom) {
+      marker = locate();
+      window.scrollTo(0, bottom ? document.documentElement.scrollHeight : 0);
+      follow();
+      back.focus({ preventScroll: true });
+    }
+    function restore() {
+      if (!marker) return;
+      if (sheet.open) sheet.close();
+      const previous = marker;
+      marker = null;
+      if (previous.hash !== location.hash)
+        history.replaceState(history.state, '', location.href.split('#')[0] + previous.hash);
+      returnTo(previous);
+      follow();
+      (reader.hidden ? menu.querySelector('summary') : wide.matches ? links[index] : open)
+        .focus({ preventScroll: true });
+    }
+    first.addEventListener('click', () => jump(false));
+    last.addEventListener('click', () => jump(true));
+    for (const button of [back, panelBack]) button.addEventListener('click', restore);
+    open.addEventListener('click', () => {
+      sheet.showModal();
+      open.setAttribute('aria-expanded', 'true');
+      links[index].focus({ preventScroll: true });
+      reveal(true);
+      edges();
+    });
+    close.addEventListener('click', () => sheet.close());
+    sheet.addEventListener('click', (event) => {
+      if (event.target === sheet) sheet.close();
+    });
+    sheet.addEventListener('close', () => open.setAttribute('aria-expanded', 'false'));
+    list.addEventListener('click', (event) => {
+      const link = event.target.closest('a');
+      if (!link || event.defaultPrevented || event.button !== 0 ||
+          event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (sheet.open) sheet.close();
+      if (link.hash !== location.hash) {
+        destination = link.hash;
+        marker = locate();
+      }
+      refresh();
+    });
+    wide.addEventListener('change', layout);
+    window.addEventListener('scroll', refresh, { passive: true });
+    window.addEventListener('resize', refresh);
+    window.addEventListener('pageshow', refresh);
+    window.addEventListener('hashchange', () => {
+      if (destination !== location.hash) marker = null;
+      destination = null;
+      refresh();
+    });
+    list.addEventListener('scroll', edges, { passive: true });
+    new ResizeObserver(refresh).observe(main);
+    new ResizeObserver(() => { reveal(); edges(); }).observe(list);
+    document.body.classList.add('with-reader');
+    layout();
+  })();
+</script>
+
+<style is:global>
+  .reading-nav, .reading-sheet {
+    font: 400 1rem/1.5 var(--ui);
+    color: var(--text);
+    background: var(--paper);
+  }
+  .reading-nav {
+    position: fixed;
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    inset: auto 0 0;
+    padding: 0.24rem max(0.68rem, env(safe-area-inset-right)) max(0.3rem, env(safe-area-inset-bottom))
+      max(0.68rem, env(safe-area-inset-left));
+    border-top: 1px solid var(--rule);
+    gap: 0.32rem;
+  }
+  .reading-panel, .reading-list {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .reading-work { display: none; }
+  .reading-heading {
+    display: flex;
+    align-items: center;
+    min-height: 3.25rem;
+    font-weight: 500;
+    gap: 0.66rem;
+    flex: none;
+  }
+  .reading-close {
+    width: 44px;
+    margin-left: auto;
+    margin-right: -0.7rem;
+  }
+  .reading-heading .reading-count {
+    color: var(--accent);
+    font: 500 0.94rem/1.5 var(--ui);
+    font-variant-numeric: tabular-nums;
+  }
+  .reading-list {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--rule) transparent;
+    scroll-padding-block: 0.5rem;
+    mask-image: linear-gradient(transparent, #000 var(--above, 0px), #000 calc(100% - var(--below, 0px)), transparent);
+  }
+  .reading-list.more-above { --above: 1.1rem; }
+  .reading-list.more-below { --below: 1.1rem; }
+  .reading-list a {
+    display: flex;
+    align-items: baseline;
+    flex: none;
+    gap: 0.68rem;
+    min-height: 3rem;
+    padding: 0.71rem 0.42rem 0.71rem 0.9rem;
+    position: relative;
+    line-height: 1.55;
+    color: var(--sub);
+    overflow-wrap: anywhere;
+    text-wrap: pretty;
+  }
+  .reading-list a::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 1px;
+    background: var(--rule);
+  }
+  .reading-list .l3 { padding-left: 1.85rem; font-size: 0.92em; }
+  .reading-list .clock {
+    flex: 0 0 3.85em;
+    font-size: 0.94em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: inherit;
+  }
+  .reading-list a[aria-current] { font-weight: 600; color: var(--accent); }
+  .reading-list a[aria-current]::before { width: 3px; background: currentColor; }
+  .reading-list a:focus-visible { outline-offset: -2px; }
+  @media (hover: hover) {
+    .reading-list a:hover { background: var(--rail); color: var(--accent); }
+  }
+  .reading-nav button:disabled { color: var(--sub); opacity: 0.55; cursor: default; }
+  .reading-open {
+    flex: 1 1 7.2rem;
+    justify-content: flex-start;
+    text-align: left;
+    gap: 0.73rem;
+    padding: 0.14rem 0.35rem;
+    min-width: 0;
+    white-space: normal;
+    color: var(--accent);
+  }
+  .reading-open svg { width: 1.24rem; height: 1.24rem; flex: none; }
+  .reading-open > span { min-width: 0; }
+  .reading-label {
+    display: block;
+    font-size: 0.76rem;
+    color: var(--sub);
+    font-variant-numeric: tabular-nums;
+  }
+  .reading-now {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    font-size: 0.94rem;
+    font-weight: 550;
+    line-height: 1.4;
+    text-wrap: pretty;
+    overflow-wrap: anywhere;
+  }
+  .reading-actions { display: flex; flex-wrap: wrap; flex: none; max-width: 100%; align-items: center; font-size: 0.94rem; }
+  .reading-actions button { min-width: 44px; gap: 0.24rem; }
+  .reading-directory {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 44px;
+    white-space: nowrap;
+    color: var(--accent);
+    font-weight: 500;
+  }
+  .reading-back { color: var(--accent); font-weight: 500; }
+  .reading-panel .reading-back {
+    margin-top: 0.6rem;
+    border-top: 1px solid var(--rule);
+    flex: none;
+  }
+  .reading-sheet {
+    inset: auto 0 0;
+    width: min(36rem, 100%);
+    max-width: 100%;
+    max-height: none;
+    padding: 0;
+    margin: 0 auto;
+    border: 0;
+    border-radius: 1rem 1rem 0 0;
+    overscroll-behavior: contain;
+  }
+  .reading-sheet::backdrop { background: rgba(25, 21, 17, 0.41); }
+  .reading-sheet .reading-panel {
+    max-height: min(80dvh, 44rem);
+    padding: 0.4rem max(1.25rem, env(safe-area-inset-right)) max(1.2rem, env(safe-area-inset-bottom))
+      max(1.25rem, env(safe-area-inset-left));
+  }
+  html:has(.reading-sheet[open]) { overflow: hidden; }
+  @supports (height: round(down, 10rem, 3rem)) {
+    .reading-sheet .reading-list { max-height: round(down, min(80dvh, 44rem) - 4.85rem, 3rem); }
+  }
+  .video .mast .toc .clock { min-width: 4.1rem; }
+  @media screen and (width < 80rem) {
+    .reading-nav { flex-wrap: wrap; }
+    .reading-actions { margin-left: auto; }
+    .reading-actions button { padding-inline: 0.26rem; }
+    .reading-directory {
+      order: 4;
+      margin-left: 0.2rem;
+      padding: 0 0.18rem 0 0.75rem;
+      position: relative;
+    }
+    .reading-directory::before {
+      content: '';
+      width: 1px;
+      height: 1.1rem;
+      position: absolute;
+      left: 0;
+      background: var(--rule);
+    }
+    .with-reader main { padding-bottom: calc(8rem + env(safe-area-inset-bottom)); }
+    html:has(.with-reader) { scroll-padding-bottom: calc(5.7rem + env(safe-area-inset-bottom)); }
+    .with-reader :is(a, button, summary):focus-visible { scroll-margin-bottom: 0.75rem; }
+  }
+  @media (max-width: 23rem) {
+    .reading-open { flex-basis: 6.6rem; padding-inline: 0.18rem; }
+    .reading-open svg, .reading-actions button span { display: none; }
+    .reading-actions { font-size: 0.88rem; }
+  }
+  @media (max-width: 19rem) {
+    .reading-nav { padding-inline: 0.38rem; }
+    .reading-actions { width: 100%; justify-content: space-between; }
+  }
+  @media screen and (min-width: 80rem) {
+    .with-reader main {
+      width: min(var(--bound), 100% - 15rem - var(--space));
+      margin-left: max(15rem, (100% - var(--bound)) / 2);
+    }
+    .reading-nav {
+      --outer: clamp(1.5rem, 5dvh, 3.8rem);
+      inset: var(--outer) auto auto max(1.35rem, (100% - 60rem) / 2 - 19.7rem);
+      width: clamp(11.75rem, (100% - 60rem) / 2 - 3.45rem, 17rem);
+      max-height: calc(100dvh - 2 * var(--outer));
+      border: 0;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0;
+      padding: 0;
+    }
+    .reading-open, .reading-close, .reading-panel .reading-back { display: none; }
+    .reading-work {
+      display: block;
+      font-size: 0.89rem;
+      color: var(--sub);
+      margin-bottom: 1rem;
+    }
+    .reading-work strong {
+      display: block;
+      font: 520 1.38rem/1.45 var(--writing);
+      color: var(--ink);
+      margin-top: 0.24rem;
+      overflow-wrap: anywhere;
+      text-wrap: balance;
+    }
+    .reading-heading {
+      font-size: 0.88rem;
+      color: var(--sub);
+      min-height: 0;
+      margin-bottom: 0.72rem;
+      justify-content: space-between;
+    }
+    .reading-list { font-size: 0.9rem; }
+    .reading-list a {
+      padding: 0.49rem 0.16rem 0.49rem 0.66rem;
+      gap: 0.42rem;
+      line-height: 1.45;
+      min-height: 2.3rem;
+    }
+    .reading-list .clock { flex-basis: 3.42em; font-size: 0.92em; }
+    .reading-actions {
+      margin-top: 0.84rem;
+      border-top: 1px solid var(--rule);
+      justify-content: space-between;
+    }
+    .reading-actions button { padding-inline: 0; }
+    .reading-actions .reading-back {
+      order: 3;
+      flex-basis: 100%;
+      background: var(--rail);
+      border-radius: 0.28rem;
+    }
+  }
+  @media screen and (min-width: 80rem) and (max-height: 36rem) {
+    .reading-work { display: none; }
+    .reading-nav { --outer: 0.8rem; }
+  }
+  @media (pointer: coarse) {
+    .reading-list a { min-height: 44px; }
+  }
+  @media print {
+    .reading-nav, .reading-sheet { display: none !important; }
+  }
+</style>

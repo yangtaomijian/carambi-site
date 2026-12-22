@@ -5,7 +5,8 @@ Carambi is a static Astro site deployed at the root of `https://carambi.com/`. T
 ## Routes and components
 
 - `src/pages/index.astro` and `src/pages/zh/index.astro` render the shared `Home.astro` component at `/` and `/zh/`. Keep the homepage anchors `#hero-title`, `#about`, `#about-title`, `#guides` and `#guides-title` stable. `#recent` opens recent additions. Existing `#scripts` links lead to the transcript section of the directory.
-- `src/pages/zh/read/index.astro` generates `/zh/read/`. `#scripts` and `#beyond` identify nonempty sections. Each text links back to `#item-<slug>`. Browser Back restores the previous list and briefly highlights the selected row. The selection lives in the history entry.
+- `src/pages/zh/read/index.astro` generates `/zh/read/`. `#scripts`, `#beyond` and `#articles` open the corresponding nonempty forms. Each text links back to `#item-<slug>`. Browser Back restores the previous list from its history entry. The last selection in the current tab also supports the return link in the text. The selected row is briefly highlighted.
+- The directory derives counts and search terms from the same published works that supply the links. It matches titles, series, form, episode numbers and part labels locally. Spaces combine terms. Search covers all forms and clearing it restores the active filter. Never add a separate list of planned entries. Regenerate both font subsets when the directory labels change.
 - `src/pages/zh/read/[slug].astro` generates one page per text at `/zh/read/<slug>/`. Both homepages link to the same text. The optional `?from=en` selects the return language. It stays out of canonical URLs.
 - `SiteHead.astro` provides metadata and restores the saved theme before the page renders. `ThemeToggle.astro` supplies the button and icon. The `carambi-tone` storage key holds `light` or `dark`. With no saved value the page follows the system. Clearing the key and reloading restores that behaviour.
 - `src/styles/home.css` shares the grid measurements with the dark desktop background. At 820 CSS pixels and below the guide section carries its own background. Check both sides of that breakpoint with recent additions expanded. Keep the dark theme colour in `SiteHead.astro` in sync with the top of each page.
@@ -31,7 +32,7 @@ Store each text in `content/<slug>.json` as UTF-8. Slugs use lowercase ASCII let
 | `abstract`, `keywords`, `notice` | Series essay summary and keywords as strings, with an optional note |
 | `series`, `num`, `url`, `originalDate` | Video series, positive episode number, Bilibili URL and original video date |
 | `part` | Optional positive integer for a transcript in a multi-part episode. Give each part its own title, slug, video URL and dates |
-| `at`, `stamp` | Video chapter start in integer seconds and the corresponding mm:ss. Start the first chapter at zero and increase times in order |
+| `at`, `stamp` | Video chapter start in integer seconds and the corresponding mm:ss. Use h:mm:ss from one hour onward. Start the first chapter at zero and increase times in order |
 | `gap` | Optional video paragraph link back to a passage in the original. Its fields are `st` in seconds, `stamp` and `label` |
 
 For a multi-part episode, keep the same `series` and `num` across all its transcripts. Give each a distinct `part` in reading order and include the part name in the title. Do not mix split and unsplit transcripts for one episode. Add only the parts ready to publish. The directory and footer follow episode and part order, while recent additions follow `publishedOn`. A series essay can still link to the matching video independently.
@@ -49,6 +50,12 @@ shasum -a 256 content/beginning.json
 The manifest drives the homepages, reading routes, related links, sharing images and sitemap. The directory groups texts by form and then by series in order of first appearance in the manifest. Episode numbers set the reading order within each group. A series essay and a transcript have independent entries and dates. The site links them when the series, episode and video URL all match.
 
 `Freshness.astro` counts 14 calendar days from `publishedOn`, including the publication day, using Shanghai time. Editing a text or changing its original video date does not restart the window. The browser recalculates badges at midnight and when a page is restored. No rebuild is needed for expiry. When testing, check the day before and after expiry, overlapping dates and the empty state. The manifest lists public texts only. A future date cannot hide a file from the static site.
+
+## Directory and reading navigation
+
+The directory groups numbered parts with titles of the form `总标题（篇名）：副标题` under one episode heading. The first available part starts the group. Keep the same total title and a different part label for each entry. Inconsistent naming falls back to separate full titles. The count, badges, return anchors and publication dates belong to each text. Video links use total seconds, including times over one hour.
+
+The in-page reader reuses the native chapter menu. Test narrow and wide windows, direct heading links, chapters spanning an hour, scroll tracking, Escape, jumps to both ends and return to the previous position. Keep the native menu and footer usable without scripts.
 
 ## Fonts and sharing
 

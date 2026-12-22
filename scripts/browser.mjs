@@ -358,6 +358,21 @@ async function run(engine) {
           assert.equal(await p.locator('.signal:visible').count(), 0);
           assert.equal(await p.locator('.jump:visible').count(), sections.length);
           await setPublicationTime(latest);
+          await go(index);
+          assert.equal(await p.locator('.volume:visible').count(), works.length);
+          assert.equal(await p.locator('.fresh:visible').count(), current.length);
+          for (const section of sections) {
+            const button = p.locator('[data-filter="' + section.id + '"]');
+            if (!(await button.isVisible())) await p.click('.picker');
+            await button.click();
+            assert.equal(await button.getAttribute('aria-pressed'), 'true');
+            assert.equal(await p.locator('.volume:visible').count(), section.count);
+            await p.fill('.finder input', works[0].title);
+            assert(await p.locator('#item-' + works[0].slug).isVisible());
+            await p.click('.finder .clear');
+            assert.equal(await button.getAttribute('aria-pressed'), 'true');
+            assert.equal(await p.locator('.volume:visible').count(), section.count);
+          }
           count.updates++;
         }
         if (sections.some((s) => s.id === 'scripts')) {
@@ -374,7 +389,12 @@ async function run(engine) {
           if (group) {
             await click('#' + group + ' .jump', returnPath);
             assert.equal(await p.locator('.volume').count(), works.length);
-            assert.equal(await p.locator('.fresh:visible').count(), current.length);
+            // Every work keeps its independent badge. The deep link now opens only its own form.
+            assert.equal(await p.locator('.fresh:not([hidden])').count(), current.length);
+            const belongs = (entry) => group === 'scripts' ? !!entry.series : !!entry.relatedVideo;
+            assert.equal(await p.locator('.volume:visible').count(), works.filter(belongs).length);
+            assert.equal(await p.locator('.fresh:visible').count(), current.filter(belongs).length);
+            assert(await p.locator(item + ' .volume').isVisible());
           }
           const target = w.path + suffix;
           await click(group ? item + ' .volume' : '.feature[href="' + target + '"]', target);
@@ -434,6 +454,30 @@ async function run(engine) {
         const y = await p.locator('#' + h.id).evaluate((e) => e.getBoundingClientRect().top);
         assert(y >= -1 && y < size(width).height - 60, 'Direct link missed ' + w.slug + ' ' + h.id + ' ' + y);
         count.deep++;
+        const locations = p.locator('.reading-list a');
+        assert.deepEqual(
+          await locations.evaluateAll((rows) => rows.map((a) => a.hash)),
+          heads.map((b) => '#' + b.id),
+        );
+        if (await p.locator('.reading-nav').isVisible()) {
+          const directory = p.locator('.reading-nav .return');
+          assert(await directory.isVisible());
+          assert.equal(await directory.textContent(), '阅读目录');
+          assert.equal(await directory.getAttribute('href'), await p.locator('footer .return').getAttribute('href'));
+          assert.equal(await p.locator('.reading-list [aria-current="location"]').count(), 1);
+          if (await p.locator('.reading-open').isVisible()) {
+            await p.click('.reading-open');
+            assert(await p.locator('.reading-sheet').isVisible());
+            await p.keyboard.press('Escape');
+            await p.locator('.reading-sheet').waitFor({ state: 'hidden' });
+          }
+          const original = await p.evaluate(() => scrollY);
+          await p.click('.reading-start');
+          assert.equal(await p.evaluate(() => scrollY), 0);
+          await p.click('.reading-actions .reading-back');
+          await waitForLayout(p);
+          assert(Math.abs((await p.evaluate(() => scrollY)) - original) <= 2, 'Return position ' + w.slug);
+        }
         const mate = counterpart(w);
         assert.deepEqual(
           await p.locator('.mate').evaluateAll((links) => links.map((a) => a.getAttribute('href'))),

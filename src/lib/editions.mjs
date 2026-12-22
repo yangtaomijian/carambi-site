@@ -21,10 +21,14 @@ function date(s) {
   );
 }
 function time(t, n) {
+  const pad = (i) => String(i).padStart(2, '0');
+  const minutes = Math.floor(n / 60);
+  const clock = pad(minutes) + ':' + pad(n % 60);
+  const longClock = Math.floor(minutes / 60) + ':' + pad(minutes % 60) + ':' + pad(n % 60);
   assert(
     Number.isSafeInteger(n) &&
       n >= 0 &&
-      t === [Math.floor(n / 60), n % 60].map((i) => String(i).padStart(2, '0')).join(':'),
+      (t === clock || (n >= 3600 && t === longClock)),
     'Mismatched chapter timestamp',
   );
 }
@@ -204,6 +208,34 @@ function bySeries(items) {
 export const seriesEssays = bySeries(works.filter((w) => w.relatedVideo));
 export const transcripts = bySeries(works.filter((w) => w.series));
 export const episodes = transcripts.flatMap((g) => g.entries);
+// Group only named parts of a single episode in an already sorted series.
+// Never infer future parts or invent labels for differently titled editions.
+export function partTitle(w) {
+  const match = w.part && /^(.+?)（([^（）]+)）：(.+)$/u.exec(w.title);
+  return match ? { episode: match[1], label: match[2], subtitle: match[3] } : null;
+}
+export function directoryRows(entries) {
+  const rows = [];
+  for (const work of entries) {
+    const num = videoOf(work).num;
+    if (rows.at(-1)?.num !== num) rows.push({ num, entries: [] });
+    rows.at(-1).entries.push(work);
+  }
+  return rows.map(({ num, entries }) => {
+    const names = entries.map(partTitle);
+    const grouped = names.every((m) => m && m.episode === names[0].episode)
+      && new Set(names.map((m) => m.label)).size === entries.length;
+    return {
+      num,
+      title: grouped ? names[0].episode : null,
+      parts: entries.map((w, i) => ({
+        work: w,
+        label: grouped ? names[i].label : String(num).padStart(2, '0'),
+        title: grouped ? names[i].subtitle : w.title,
+      })),
+    };
+  });
+}
 export const sections = [
   { id: 'beyond', label: '视频之外', en: 'Essays', groups: seriesEssays },
   { id: 'scripts', label: '视频文字稿', en: 'Video transcripts', groups: transcripts },

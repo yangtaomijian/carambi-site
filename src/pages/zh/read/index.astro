@@ -4,9 +4,29 @@ import ThemeToggle from '../../../components/ThemeToggle.astro';
 import Next from '../../../components/Next.astro';
 import Title from '../../../components/Title.astro';
 import Freshness from '../../../components/Freshness.astro';
-import { essays, sections, videoOf, issue } from '../../../lib/editions.mjs';
+import { works, essays, sections, transcripts, seriesEssays, directoryRows, issue } from '../../../lib/editions.mjs';
 import '../../../styles/read.css';
 import '../../../styles/catalog.css';
+
+// Use the same, already validated rows for the full directory and every narrower view.
+// Group split transcripts before combining them with independently published essays.
+const forms = [
+  ...(essays.length ? [{ id: 'articles', label: '文章', count: essays.length }] : []),
+  ...sections,
+];
+const names = [...new Set([...transcripts, ...seriesEssays].map((seq) => seq.name))];
+const series = names.map((name) => {
+  const rows = sections.flatMap(({ id, label, groups }) => {
+    const entries = groups.find((seq) => seq.name === name)?.entries ?? [];
+    return directoryRows(entries).map((row) => ({ ...row, id, label }));
+  }).sort((a, b) => a.num - b.num || Number(a.id === 'beyond') - Number(b.id === 'beyond'));
+  return { name, rows, count: rows.reduce((n, row) => n + row.parts.length, 0) };
+});
+const choices = [
+  { heading: '', items: [{ id: 'all', label: '全部作品', count: works.length }] },
+  { heading: '按系列', items: series.map(({ name, count }) => ({ id: 'series:' + name, label: name, count })) },
+  { heading: '按文体', items: forms },
+].filter((group) => group.items.length);
 ---
 
 <!doctype html>
@@ -17,79 +37,140 @@ import '../../../styles/catalog.css';
   <body>
     <main class="index">
       <header class="mast">
-        <a class="brand" href="/zh/" aria-label="Carambi · 首页" lang="en">
-          Carambi
-        </a>
+        <a class="brand" href="/zh/" aria-label="Carambi · 首页" lang="en">Carambi</a>
         <span class="sig">杨桃</span>
-        <nav class="tools" aria-label="跳到栏目">
-          {sections.map((group) => (
-            <a href={'#' + group.id}>{group.label}</a>
-          ))}
+        <h1>阅读目录</h1>
+        <nav class="tools" aria-label="目录选项">
+          {forms.map((s) => <a href={'#' + s.id}>{s.label}</a>)}
           <ThemeToggle locale="zh-CN" />
         </nav>
-      </header>
-      <h1 class="sr">阅读目录</h1>
-      {essays.map((w, i) => (
-        <div class="solo" id={'item-' + w.slug}>
-          {i === 0 && <h2>文章</h2>}
-          <a class="volume" data-reading href={w.path}>
-            <span class="name">{w.title}</span>
-            <small hidden class="fresh" data-published={w.publishedOn}>
-              新增
-            </small>
-            <Next />
-          </a>
-        </div>
-      ))}
-      {sections.map((group) => (
-        <section class="shelf" id={group.id} aria-labelledby={group.id + '-title'}>
-          <h2 id={group.id + '-title'}>
-            {group.label}
-            <small>
-              {group.id === 'beyond' ? '系列文章　' : ''}
-              {group.count} 篇
-            </small>
-          </h2>
-          <div class="sequences">
-            {group.groups.map((seq) => (
-              <div class="sequence">
-                <h3>{seq.name}</h3>
-                <ol>
-                  {seq.entries.map((w) => {
-                    const { num } = videoOf(w);
-                    return (
-                      <li id={'item-' + w.slug}>
-                        <a class="volume" data-reading href={w.path}>
-                          <span class="issue" aria-label={issue(num)}>
-                            {String(num).padStart(2, '0')}
-                          </span>
-                          <span class="name">
-                            <Title text={w.title} />
-                          </span>
-                          <small hidden class="fresh" data-published={w.publishedOn}>
-                            新增
-                          </small>
-                          <Next />
-                        </a>
-                      </li>
-                    );
-                  })}
-                </ol>
-              </div>
-            ))}
+        <div class="finder" hidden>
+          <button type="button" class="picker" aria-expanded="false" aria-controls="filters">
+            <span>全部作品</span>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" /></svg>
+          </button>
+          <div class="search" role="search">
+            <svg width="19" height="19" viewBox="0 0 22 22" aria-hidden="true">
+              <circle cx="9" cy="9" r="6.5" /><path d="M14 14 20 20" />
+            </svg>
+            <input type="search" autocomplete="off" spellcheck="false" maxlength="80"
+              aria-label="在全部作品中搜索标题、系列或期号" placeholder="搜标题、系列或期号" />
+            <button type="button" class="clear" aria-label="清除搜索" hidden>
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4 4 16" /></svg>
+            </button>
           </div>
-        </section>
-      ))}
+        </div>
+      </header>
+      <div class="directory">
+        <nav id="filters" aria-label="按系列或文体浏览" hidden>
+          {choices.map(({ heading, items }) => (
+            <div class="facet">
+              {heading && <h2>{heading}</h2>}
+              <div>
+                {items.map(({ id, label, count }) => (
+                  <button type="button" data-filter={id} aria-pressed={id === 'all' ? 'true' : 'false'}>
+                    <span class="label">{label}</span>
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10l5 5L18 4" /></svg>
+                    <span class="count"><span>{count}</span><span>篇</span></span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </nav>
+        <div class="results">
+          <div class="result-head">
+            <h2 id="directory-title">全部作品</h2>
+            {forms.map((form) => <h2 class="shelf" id={form.id}>{form.label}</h2>)}
+            <span class="total" role="status" aria-atomic="true" hidden></span>
+          </div>
+          <div class="empty" hidden>
+            <p>没有找到相关作品</p>
+            <button type="button">清除搜索</button>
+          </div>
+          {essays.length > 0 && (
+            <section class="sequence" data-series="">
+              <h3>文章</h3>
+              <ol>
+                {essays.map((w) => (
+                  <li class="solo" id={'item-' + w.slug} data-kind="articles">
+                    <a class="volume" data-reading href={w.path} data-title={w.title}>
+                      <span class="name"><Title text={w.title} /></span>
+                      <small hidden class="fresh" data-published={w.publishedOn}>新增</small>
+                      <Next />
+                    </a>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+          {series.map(({ name, rows }) => (
+            <section class="sequence" data-series={name}>
+              <h3>{name}</h3>
+              <ol>
+                {rows.map((row) => {
+                  const links = row.parts.map(({ work: w, label, title }) => (
+                    <li id={'item-' + w.slug} data-kind={row.id} data-num={row.num}>
+                      <a class="volume" data-reading href={w.path} data-title={w.title}
+                        data-part={row.title ? label : undefined}
+                        aria-label={[name, issue(row.num), row.label, w.title].join(' ')}>
+                        <span class="issue">{label}</span>
+                        <span class="name"><Title text={title} /></span>
+                        {!row.title && <small class="kind">{row.label}</small>}
+                        <small hidden class="fresh" data-published={w.publishedOn}>新增</small>
+                        <Next />
+                      </a>
+                    </li>
+                  ));
+                  return row.title ? (
+                    <li class="edition-group" data-num={row.num}>
+                      <h4>
+                        <span class="issue" aria-label={issue(row.num)}>{String(row.num).padStart(2, '0')}</span>
+                        <span class="name"><Title text={row.title} /></span>
+                        <small class="kind">{row.label}</small>
+                      </h4>
+                      <ol>{links}</ol>
+                    </li>
+                  ) : links;
+                })}
+              </ol>
+            </section>
+          ))}
+        </div>
+      </div>
       <footer>
-        <a class="return" href="/zh/">
-          ← 首页
-        </a>
-        <a href="#top">回到篇首 ↑</a>
+        <a class="return" href="/zh/">← 首页</a>
+        <a href="#top">回到顶部 ↑</a>
       </footer>
     </main>
     <Freshness />
     <script is:inline>
       (() => {
+        const main = document.querySelector('.index');
+        const nav = document.getElementById('filters');
+        const finder = main.querySelector('.finder');
+        const input = finder.querySelector('input');
+        const picker = finder.querySelector('.picker');
+        const clear = finder.querySelector('.clear');
+        const title = document.getElementById('directory-title');
+        const total = main.querySelector('.total');
+        const empty = main.querySelector('.empty');
+        const forms = [...main.querySelectorAll('.shelf')];
+        const options = new Map([...nav.querySelectorAll('button')].map((b) => [b.dataset.filter, b]));
+        const narrow = matchMedia('(max-width: 720px)');
+        const label = (key) => options.get(key).querySelector('.label').textContent;
+        const clean = (t) => t.normalize('NFKC').toLowerCase().replace(/[\p{P}\s]/gu, '');
+        const groups = [...main.querySelectorAll('.sequence')].map((section) => {
+          const name = section.dataset.series;
+          const records = [...section.querySelectorAll('.volume')].map((link) => {
+            const item = link.parentElement;
+            const { num, kind } = item.dataset;
+            const part = link.dataset.part;
+            const fields = [link.dataset.title, name, label(kind), part && part + '篇'].filter(Boolean);
+            return { item, kind, num, fields: fields.map(clean) };
+          });
+          return { name, section, records, rows: [...section.querySelector('ol').children] };
+        });
         if (new URLSearchParams(location.search).get('from') === 'en') {
           const brand = document.querySelector('.brand');
           brand.href = '/';
@@ -100,39 +181,182 @@ import '../../../styles/catalog.css';
           back.textContent = '← English home';
           for (const link of document.querySelectorAll('[data-reading]')) link.search = '?from=en';
         }
-        document.addEventListener('click', (event) => {
-          const link = event.target.closest('.volume');
-          if (
-            !link ||
-            event.defaultPrevented ||
-            event.button !== 0 ||
-            event.metaKey ||
-            event.ctrlKey ||
-            event.shiftKey ||
-            event.altKey
-          )
-            return;
-          history.replaceState({ ...history.state, originRow: link.parentElement.id }, '');
-        });
-        function highlight() {
-          const id = history.state?.originRow || location.hash.slice(1);
-          if (history.state?.originRow) {
-            const { originRow, ...rest } = history.state;
-            history.replaceState(rest, '');
+
+        // Whitespace combines search terms. Accept full-width digits and Chinese issue numbers.
+        function terms(value) {
+          return value.normalize('NFKC')
+            .replace(/第?([一二三四五六七八九十两〇零]+)期/gu, (s, token) => {
+              const digits = token.replaceAll('两', '二').replaceAll('零', '〇')
+                .replace(/[〇一二三四五六七八九]/gu, (c) => '〇一二三四五六七八九'.indexOf(c));
+              const [tens, ones] = digits.split('十');
+              return digits.includes('十') ? ' ' + (tens || '1') + (ones || '0') + ' ' : ' ' + digits + ' ';
+            })
+            .replace(/第?(\d+)期?/gu, ' $1 ')
+            .split(/\s+/u).map(clean).filter(Boolean);
+        }
+        let active = 'all';
+        function render() {
+          const words = terms(input.value);
+          const searching = words.length > 0;
+          const key = searching ? 'all' : active;
+          const form = forms.find((f) => f.id === key);
+          title.hidden = !!form;
+          title.textContent = searching ? '搜索结果' : label(key);
+          for (const f of forms) f.hidden = f !== form;
+          for (const [k, b] of options) b.setAttribute('aria-pressed', String(k === key));
+          picker.querySelector('span').textContent = label(key);
+          clear.hidden = !input.value;
+          main.classList.toggle('by-form', !!form);
+          let count = 0;
+          for (const { name, section, records, rows } of groups) {
+            let matches = 0;
+            for (const { item, kind, num, fields } of records) {
+              const keep = (key === 'all' || key === kind || key === 'series:' + name) &&
+                words.every((w) => /^\d+$/.test(w)
+                  ? (num && Number(w) === Number(num)) || fields[0].includes(w)
+                  : fields.some((field) => field.includes(w)));
+              item.hidden = !keep;
+              if (keep) matches++;
+            }
+            let previous;
+            for (const row of rows) {
+              if (row.classList.contains('edition-group'))
+                row.hidden = !row.querySelector('[data-kind]:not([hidden])');
+              if (row.hidden) continue;
+              row.classList.toggle('repeated', !!previous && row.dataset.num === previous);
+              previous = row.dataset.num;
+            }
+            section.hidden = !matches;
+            section.querySelector('h3').hidden = key === 'series:' + name || key === 'articles';
+            count += matches;
           }
-          for (const e of document.querySelectorAll('.here, .arriving'))
-            e.classList.remove('here', 'arriving');
-          if (!id.startsWith('item-')) return;
-          const item = document.getElementById(id);
-          const row = item?.querySelector('.volume');
-          if (!row) return;
+          total.textContent = count + ' 篇';
+          empty.hidden = count > 0;
+        }
+
+        function menu(open) {
+          picker.setAttribute('aria-expanded', String(open && narrow.matches));
+          nav.hidden = narrow.matches && !open;
+        }
+        function closeMenu() {
+          if (narrow.matches && !nav.hidden) menu(false);
+        }
+        function resize() {
+          menu(false);
+          input.placeholder = innerWidth < 365 ? '搜标题或期号' : '搜标题、系列或期号';
+        }
+        function showList() {
+          closeMenu();
+          for (const e of main.querySelectorAll('.here, .arriving')) e.classList.remove('here', 'arriving');
+          render();
+          window.scrollTo(0, 0);
+        }
+        picker.addEventListener('click', (event) => {
+          if (!nav.hidden) return menu(false);
+          menu(true);
+          window.scrollTo(0, 0);
+          if (event.detail === 0) nav.querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
+        });
+        nav.addEventListener('click', (event) => {
+          const button = event.target.closest('button');
+          if (!button) return;
+          active = button.dataset.filter;
+          input.value = '';
+          // A change of shelf replaces an old article anchor without adding Back steps.
+          const hash = forms.some((f) => f.id === active) ? '#' + active : '';
+          const { originRow, ...rest } = history.state || {};
+          history.replaceState({ ...rest, directory: { active } }, '', location.href.split('#')[0] + hash);
+          showList();
+          if (narrow.matches) picker.focus({ preventScroll: true });
+        });
+        nav.addEventListener('keydown', (event) => {
+          if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
+          const buttons = [...options.values()];
+          const i = buttons.indexOf(event.target);
+          if (i < 0) return;
+          event.preventDefault();
+          const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 :
+            (i + (event.key === 'ArrowUp' ? -1 : 1) + buttons.length) % buttons.length;
+          buttons[next].focus();
+        });
+        function resetSearch() {
+          input.value = '';
+          showList();
+          input.focus({ preventScroll: true });
+        }
+        clear.addEventListener('click', resetSearch);
+        empty.querySelector('button').addEventListener('click', resetSearch);
+        input.addEventListener('focus', closeMenu);
+        input.addEventListener('input', showList);
+        document.addEventListener('keydown', (event) => {
+          if (event.isComposing || event.key !== 'Escape') return;
+          if (narrow.matches && !nav.hidden) {
+            menu(false);
+            picker.focus({ preventScroll: true });
+          } else if (input.value) resetSearch();
+          else return;
+          event.preventDefault();
+        });
+        document.addEventListener('click', (event) => {
+          if (!picker.contains(event.target) && !nav.contains(event.target)) closeMenu();
+        });
+        narrow.addEventListener('change', resize);
+        matchMedia('(max-width: 364px)').addEventListener('change', resize);
+        main.classList.add('enhanced');
+        finder.hidden = total.hidden = false;
+        resize();
+
+        // Keep the query local to this directory visit. The link itself stays shareable.
+        const stateKey = 'carambi-directory:' + location.pathname + location.search;
+        const selected = () => ({ active, query: input.value });
+        function restore() {
+          closeMenu();
+          const hash = location.hash.slice(1);
+          const { originRow, ...state } = history.state || {};
+          const id = originRow || hash;
+          let saved = state.directory;
+          if (id.startsWith('item-')) {
+            try {
+              const last = JSON.parse(sessionStorage.getItem(stateKey));
+              sessionStorage.removeItem(stateKey);
+              if (!saved && last?.id === id) saved = last.directory;
+            } catch {}
+          }
+          active = options.has(saved?.active) ? saved.active : options.has(hash) ? hash : 'all';
+          input.value = saved?.query || '';
+          render();
+          const item = id.startsWith('item-') ? document.getElementById(id) : null;
+          if (item && item.closest('[hidden]')) {
+            active = 'all';
+            input.value = '';
+            render();
+          }
+          if (item) history.replaceState({ ...state, directory: selected() }, '');
+          for (const e of main.querySelectorAll('.here, .arriving')) e.classList.remove('here', 'arriving');
+          if (!item) return;
+          const row = item.querySelector('.volume');
           void row.offsetWidth;
           item.classList.add('here');
           row.classList.add('arriving');
           row.addEventListener('pointermove', () => row.classList.remove('arriving'), { once: true });
+          requestAnimationFrame(() => row.scrollIntoView({ block: 'nearest' }));
         }
-        window.addEventListener('pageshow', highlight);
-        window.addEventListener('hashchange', highlight);
+        document.addEventListener('click', (event) => {
+          const link = event.target.closest('.volume');
+          if (!link || event.defaultPrevented || event.button !== 0 ||
+              event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          const id = link.parentElement.id;
+          const directory = selected();
+          history.replaceState({ ...history.state, originRow: id, directory }, '');
+          try { sessionStorage.setItem(stateKey, JSON.stringify({ id, directory })); } catch {}
+        });
+        restore();
+        window.addEventListener('pageshow', (event) => {
+          if (event.persisted) restore();
+        });
+        window.addEventListener('hashchange', () => {
+          if (location.hash !== '#top') restore();
+        });
       })();
     </script>
   </body>

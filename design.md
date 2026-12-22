@@ -28,7 +28,9 @@ The recent list opens in place. It shows the newest additions first, with dates 
 
 On desktop, expanding recent additions preserves the guide rows' height. As the reader scrolls, the guide list stops near the top if the entire list fits with at least 16 CSS pixels above and below. It scrolls normally in shorter windows or when the list is closed. At 820 CSS pixels and below, the guides follow the writing in a single column.
 
-The reading directory groups works by form, then by series and episode. A transcript and an essay from the same episode can appear independently. When both exist, each links to the other. Returning to the directory briefly highlights the title in the accent colour before it returns to the usual text colour. With reduced motion the colour resets in one step.
+The reading directory lists standalone articles first and groups the remaining works by series and episode. The directory can show a single series or form. Desktop filters sit beside the list. On phones the same choices open in the page below the search bar. The active choice uses the accent colour with a line on desktop and a check mark on mobile.
+
+Search covers the whole directory. Clearing the query restores the previous filter. A transcript and an essay from the same episode can appear independently. When both exist, each links to the other. Returning to the directory briefly highlights the title in the accent colour before it returns to the usual text colour. With reduced motion the colour resets in one step.
 
 Each guide row is one link. The name sits on the left and the coverage version aligns with the right edge. In a narrow column the version moves below the name. Both fields and the destination come from the current language’s edition. Guides without that edition are absent. Visitors switch languages once, beside the signature.
 
@@ -41,6 +43,10 @@ The reading column is at most 48 em wide. Body text ranges from 18 to 20 CSS pix
 Newsreader sets the italic wordmark and the upright English game titles. Noto Serif SC sets Chinese titles in the writing list and directory. Controls use Source Sans 3 and system sans fonts. The reading face pairs LXGW WenKai with Georgia. Numerals use Charter or Times New Roman when available, with Newsreader as the fallback.
 
 An essay shows its writing date beside the author. A transcript gives the series, episode, author and original video date. The contents menu stays within the text. Timestamps lead to the original video, including passages where the narration relies on dialogue. The end of a transcript may link to neighbouring episodes and a related essay section.
+
+After the masthead leaves view, the chapter list follows the text in the left margin on screens at least 80 rem wide. Long lists scroll independently. Narrow screens show the current heading and chapter count in a bottom bar with a chapter sheet. Both layouts offer jumps to either end and a return to the previous reading position.
+
+In the directory a split episode has one title and an indented link for each available part. The homepage and adjacent reading links keep each full title.
 
 ## Sharing images
 

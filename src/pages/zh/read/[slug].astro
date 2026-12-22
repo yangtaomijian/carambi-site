@@ -13,6 +13,7 @@ import ThemeToggle from '../../../components/ThemeToggle.astro';
 import SiteHead from '../../../components/SiteHead.astro';
 import Arrow from '../../../components/ExternalArrow.astro';
 import Title from '../../../components/Title.astro';
+import ReadingNav from '../../../components/ReadingNav.astro';
 import '../../../styles/read.css';
 export const getStaticPaths = () => works.map((work) => ({ params: { slug: work.slug }, props: { work } }));
 const { work } = Astro.props;
@@ -281,6 +282,7 @@ const date = writtenOn?.split('-').map(Number);
         </a>
       </footer>
     </main>
+    <ReadingNav work={work} directory={back} />
     <script is:inline>
       (() => {
         const menu = document.querySelector('.toc');
