@@ -260,3 +260,12 @@ export const catalog = '/zh/read/';
 export const issue = (n) => '第' + (n < 10 ? '〇一二三四五六七八九'[n] : n) + '期';
 export const fonts = ['LXGWWenKai-Regular-subset.woff2', 'NotoSerifSC-subset.woff2'];
 export const fontRoot = join(content, 'fonts');
+
+// Read lazily so the subset generator can import this module before writing the fonts.
+export function webFonts() {
+  return fonts.map((source) => {
+    const hash = digest(readFileSync(join(fontRoot, source))).slice(0, 12);
+    const file = source.replace('-subset.woff2', `-${hash}.woff2`);
+    return { source, file, href: '/fonts/' + file };
+  });
+}

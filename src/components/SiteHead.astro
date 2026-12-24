@@ -1,9 +1,10 @@
 ---
 import { readFileSync } from 'node:fs';
-import { digest, essays, episodes, issue, seriesEssays, catalog, videoOf } from '../lib/editions.mjs';
+import { digest, essays, episodes, issue, seriesEssays, catalog, videoOf, webFonts } from '../lib/editions.mjs';
 import { cardPath, cardAlt } from '../lib/share.mjs';
 import '../styles/fonts.css';
 const { locale, work, directory = false, missing = false } = Astro.props;
+const [wen, song] = webFonts();
 const en = locale === 'en',
   home = !work && !missing && !directory;
 const site = Astro.site!;
@@ -109,26 +110,26 @@ const article = work
     });
   })();
 </script>
-<style is:inline>
+<style is:inline set:html={`
   @font-face {
     font-family: Wen;
-    src: url('/fonts/LXGWWenKai-Regular-subset.woff2');
+    src: url('${wen.href}');
     font-display: swap;
   }
   @font-face {
     font-family: Song;
-    src: url('/fonts/NotoSerifSC-subset.woff2');
+    src: url('${song.href}');
     font-weight: 200 900;
     font-display: swap;
   }
-</style>
+`}></style>
 <title>{title}</title>
 <link rel="icon" type="image/svg+xml" href={favicon} />
 <link rel="preload" href="/fonts/carambi.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
 {!missing && (
   <link
     rel="preload"
-    href="/fonts/LXGWWenKai-Regular-subset.woff2"
+    href={wen.href}
     as="font"
     type="font/woff2"
     crossorigin="anonymous"

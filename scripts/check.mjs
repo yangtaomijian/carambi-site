@@ -38,18 +38,23 @@ const latin = ['newsreader-latin-standard-normal', 'source-sans-3-latin-wght-nor
   );
   return matches[0];
 });
+const subsets = fonts.map((source) => {
+  const data = readFileSync(fontRoot + '/' + source);
+  const path = 'fonts/' + source.replace(/-subset\.woff2$/, '-' + digest(data).slice(0, 12) + '.woff2');
+  assert.deepEqual(bytes(path), data);
+  return path;
+});
 const expected = [
   ...pages.map(pageFor),
   ...assets,
   ...cards,
   'robots.txt',
   'sitemap.xml',
-  ...fonts.map((f) => 'fonts/' + f),
+  ...subsets,
   ...latin,
 ].sort();
 assert.deepEqual(rendered, expected, 'Unexpected or missing Pages file');
 for (const f of assets) assert.deepEqual(bytes(f), readFileSync('public/' + f));
-for (const f of fonts) assert.deepEqual(bytes('fonts/' + f), readFileSync(fontRoot + '/' + f));
 for (const f of ['social/carambi-en.png', 'social/carambi-zh.png', ...cards]) {
   const png = bytes(f);
   assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
@@ -93,6 +98,11 @@ for (const path of pages) {
   const doc = html(pageFor(path));
   const w = works.find((item) => item.path === path);
   const missing = path === '/404.html';
+  const faces = [...doc.matchAll(/@font-face\s*\{\s*font-family:\s*(Wen|Song);\s*src:\s*url\('\/(.*?)'\)/g)];
+  assert.deepEqual(faces.map((m) => [m[1], m[2]]), [['Wen', subsets[0]], ['Song', subsets[1]]], path);
+  const preload = `<link rel="preload" href="/${subsets[0]}" as="font" type="font/woff2" crossorigin="anonymous">`;
+  assert.equal(doc.split(preload).length - 1, missing ? 0 : 1, 'Wen preload ' + path);
+  for (const source of fonts) assert(!doc.includes('/fonts/' + source), 'Unversioned font ' + path);
   const en = path === '/' || missing;
   const externalScripts = [...doc.matchAll(/<script\b[^>]*\ssrc\s*=\s*(?:"([^"]+)"|\x27([^\x27]+)\x27|([^\s>]+))[^>]*>/gi)];
   assert.deepEqual(

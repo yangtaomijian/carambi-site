@@ -67,6 +67,8 @@ python3 -m venv /tmp/carambi-fonts
 /tmp/carambi-fonts/bin/python scripts/subset-wenkai.py
 ```
 
+Keep the source filenames stable. The build adds the first 12 characters of each subset's SHA-256 to its public filename. Only a changed font gets a new URL. The static checks verify the served bytes, both font faces and the WenKai preload against the source files.
+
 The generator checks source hashes and character coverage. It uses cached or downloaded fonts unless given local files through `--source` for LXGW WenKai Regular v1.522 and `--serif` for Noto Serif SC. The italic wordmark has its own subset. Newsreader and Source Sans 3 ship with the locked npm packages. Font licences are in `public/fonts/`.
 
 Run `npm run cards` with Chromium installed to regenerate the two homepage images in `public/social/` after changing the wordmark, engraving, signature or site URLs. Adding a text leaves those images alone.
