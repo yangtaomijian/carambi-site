@@ -518,6 +518,80 @@ details:not([open]) > nav {
 .video #text .cutaway {
   margin-top: 0.65em;
 }
+.cutaway:has(> a + a) {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1.6em;
+}
+.cutaway figure {
+  margin: 1.4em 0 0.55em;
+  border-left: 2px solid var(--accent);
+  padding: 0.1em 0 0.1em 1em;
+}
+.cutaway blockquote {
+  margin: 0;
+}
+.cutaway blockquote p + p {
+  margin-top: 0.55em;
+}
+.cutaway figcaption {
+  margin-top: 1em;
+  font: 0.92rem/1.6 var(--ui);
+  color: var(--sub);
+}
+.spoiler {
+  border-block: 1px solid var(--rule);
+}
+.spoiler summary {
+  display: flex;
+  justify-content: space-between;
+  white-space: normal;
+  font: 500 1rem/1.65 var(--ui);
+  padding: 0.8em 0;
+  gap: 0.75em;
+  text-wrap: pretty;
+}
+#text .spoiler summary:focus-visible,
+#text .cutaway a:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.fold-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  white-space: nowrap;
+  color: var(--accent);
+  font-size: 0.94rem;
+}
+.fold-action svg {
+  width: 1em;
+  height: 1em;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  fill: none;
+}
+.spoiler[open] svg {
+  transform: rotate(180deg);
+}
+.spoiler[open] .expand,
+.spoiler:not([open]) .collapse {
+  display: none;
+}
+.spoiler[open] {
+  padding-bottom: 1.2em;
+}
+.spoiler p {
+  scroll-margin-top: var(--scroll);
+  margin-top: 0.7em;
+}
+.video #text .spoiler p + p {
+  margin-top: 1.35em;
+}
+.video .notice {
+  border-left: 2px solid var(--rule);
+  padding-left: 0.85em;
+  color: var(--ink);
+}
 .cutaway a {
   gap: 0.18em;
   font-size: 0.92rem;

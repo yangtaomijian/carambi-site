@@ -33,7 +33,10 @@ Store each text in `content/<slug>.json` as UTF-8. Slugs use lowercase ASCII let
 | `series`, `num`, `url`, `originalDate` | Video series, positive episode number, Bilibili URL and original video date |
 | `part` | Optional positive integer for a transcript in a multi-part episode. Give each part its own title, slug, video URL and dates |
 | `at`, `stamp` | Video chapter start in integer seconds and the corresponding mm:ss. Use h:mm:ss from one hour onward. Start the first chapter at zero and increase times in order |
-| `gap` | Optional video paragraph link back to a passage in the original. Its fields are `st` in seconds, `stamp` and `label` |
+| `gap` | Optional video paragraph link with `st` in seconds, `stamp` and `label`. Use an ordered array for multiple links after one paragraph. Keep links and chapter times strictly increasing throughout the video |
+| `gap.quote`, `gap.credit` | Optional quoted lines and their source, both required together. The quotation is separate from the narration |
+| `notice` | Optional opening note on a video transcript or research article |
+| `spoiler` | Give consecutive video paragraphs the same short subject to fold them together. Preserve each paragraph ID. Only the last can have a link, shown outside the fold to resume playback. Do not attach a quote to a folded paragraph |
 
 For a multi-part episode, keep the same `series` and `num` across all its transcripts. Give each a distinct `part` in reading order and include the part name in the title. Do not mix split and unsplit transcripts for one episode. Add only the parts ready to publish. The directory and footer follow episode and part order, while recent additions follow `publishedOn`. A series essay can still link to the matching video independently.
 

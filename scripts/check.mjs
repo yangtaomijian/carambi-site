@@ -11,6 +11,7 @@ import {
   videoOf,
   sections,
   counterpart,
+  clipsOf,
   episodes,
 } from '../src/lib/editions.mjs';
 import { cardPath, cardAlt } from '../src/lib/share.mjs';
@@ -83,7 +84,10 @@ for (const w of works)
   if (w.relatedVideo) allowedExternal.add(w.relatedVideo.url);
   else if (w.url) {
     allowedExternal.add(w.url);
-    for (const b of w.blocks) if (b.level || b.gap) allowedExternal.add(w.url + '?t=' + (b.at ?? b.gap.st));
+    for (const b of w.blocks) {
+      if (b.level) allowedExternal.add(w.url + '?t=' + b.at);
+      for (const clip of clipsOf(b)) allowedExternal.add(w.url + '?t=' + clip.st);
+    }
   }
 const icon = '/favicon.svg?v=' + digest(bytes('favicon.svg')).slice(0, 12);
 const anchors = new Map();
@@ -175,6 +179,9 @@ for (const path of pages) {
     assert.equal(doc.includes('class="mate"'), !!mate);
     if (mate) assert(doc.includes('class="mate" href="' + mate.path + '"'));
     if (w.series) {
+      const targets = w.blocks.flatMap((b) => b.level ? [b.at] : clipsOf(b).map((clip) => clip.st));
+      const timed = [...doc.matchAll(/href="(https:\/\/www\.bilibili\.com\/video\/[^"]+\?t=\d+)"/g)];
+      assert.deepEqual(timed.map((m) => m[1]), targets.map((s) => w.url + '?t=' + s), 'Video links at ' + path);
       const series = episodes.filter((v) => v.series === w.series);
       const index = series.indexOf(w);
       const expected = [];

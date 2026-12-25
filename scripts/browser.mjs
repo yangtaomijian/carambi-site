@@ -402,6 +402,12 @@ async function run(engine) {
           assert.equal(await p.locator('#heading').textContent(), w.title);
           assert.equal(await p.locator('.brand').getAttribute('href'), home);
           const body = await p.locator('#text .words').allTextContents();
+          const folded = w.blocks.filter((b) => b.spoiler);
+          assert.deepEqual(
+            await p.locator('#text details.spoiler:not([open]) p').evaluateAll((els) => els.map((n) => n.id)),
+            folded.map((b) => b.id),
+          );
+          if (w.notice) assert.equal(await p.locator('.intro .notice').textContent(), w.notice);
           assert(
             body.length === w.blocks.length && body.every((t, i) => t === w.blocks[i].text),
             'Text or structure changed at ' + w.path,

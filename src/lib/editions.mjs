@@ -35,9 +35,9 @@ function time(t, n) {
 // Research citations are text and reviewed HTTPS destinations, never embedded markup.
 const sources = new Set([
   'archive.org', 'carambi.com', 'docs.google.com', 'echoproject.itch.io',
-  'fruitz.blog105.fc2.com', 'jerichowo.itch.io', 'new.ciao.jp', 't.me',
-  'web.archive.org', 'www.morenatsugame.com', 'www.neogaf.com', 'www.patreon.com',
-  'www.youtube.com',
+  'faculty.washington.edu', 'fruitz.blog105.fc2.com', 'jerichowo.itch.io', 'new.ciao.jp',
+  'note.com', 't.me', 'web.archive.org', 'www.mhlw.go.jp', 'www.morenatsugame.com',
+  'www.neogaf.com', 'www.patreon.com', 'www.pixiv.net', 'www.untendo.com', 'www.youtube.com',
 ]);
 function runText(run) {
   if (typeof run === 'string') {
@@ -82,11 +82,15 @@ function researchText(b) {
   strictKeys(b, 'id level text' + note);
   return b.text;
 }
+export function clipsOf(block) {
+  if (!('gap' in block)) return [];
+  return Array.isArray(block.gap) ? block.gap : [block.gap];
+}
 export function validate(work) {
   const film = 'series' in work;
   const research = 'relatedVideo' in work;
   const fields = film
-    ? 'num url series originalDate' + ('part' in work ? ' part' : '')
+    ? 'num url series originalDate' + ('part' in work ? ' part' : '') + ('notice' in work ? ' notice' : '')
     : research
       ? 'writtenOn relatedVideo abstract keywords' + ('notice' in work ? ' notice' : '')
       : 'writtenOn';
@@ -96,11 +100,11 @@ export function validate(work) {
   if (film && 'part' in work) assert(Number.isSafeInteger(work.part) && work.part > 0, 'Invalid part');
   if (film) date(work.originalDate);
   else date(work.writtenOn);
+  if ('notice' in work) text(work.notice);
   if (research) {
     strictKeys(work.relatedVideo, 'series num url');
     text(work.abstract);
     text(work.keywords);
-    if ('notice' in work) text(work.notice);
   }
   if (film || research) {
     const video = research ? work.relatedVideo : work;
@@ -116,7 +120,7 @@ export function validate(work) {
   const notes = new Set();
   let last = -1,
     heading = false;
-  for (const b of work.blocks) {
+  for (const [index, b] of work.blocks.entries()) {
     const chapter = film && b.level !== 0;
     if (research && b.level === 0) {
       text(researchText(b));
@@ -127,8 +131,15 @@ export function validate(work) {
         notes.add(b.note);
       }
     } else {
-      strictKeys(b, 'text id level' + (chapter ? ' at stamp' : '') + (b.gap ? ' gap' : ''));
+      const options = film && !chapter
+        ? ('gap' in b ? ' gap' : '') + ('spoiler' in b ? ' spoiler' : '')
+        : '';
+      strictKeys(b, 'text id level' + (chapter ? ' at stamp' : '') + options);
       text(b.text);
+      if ('spoiler' in b) {
+        text(b.spoiler);
+        if ('gap' in b) assert(work.blocks[index + 1]?.spoiler !== b.spoiler, 'Put links after the fold');
+      }
     }
     assert([0, 2, 3].includes(b.level) && (!chapter || b.level === 2));
     assert(b.level !== 3 || heading, 'Orphaned subheading');
@@ -140,13 +151,21 @@ export function validate(work) {
       assert(b.at > last);
       last = b.at;
     }
-    if (b.gap) {
-      assert(film && !chapter);
-      strictKeys(b.gap, 'st stamp label');
-      text(b.gap.label);
-      time(b.gap.stamp, b.gap.st);
-      assert(b.gap.st > last);
-      last = b.gap.st;
+    if ('gap' in b) {
+      const clips = clipsOf(b);
+      assert(film && !chapter && clips.length);
+      for (const clip of clips) {
+        strictKeys(clip, 'st stamp label' + (clip?.quote ? ' credit quote' : ''));
+        text(clip.label);
+        if (clip.quote) {
+          text(clip.credit);
+          assert(!b.spoiler && Array.isArray(clip.quote) && clip.quote.length);
+          clip.quote.forEach(text);
+        }
+        time(clip.stamp, clip.st);
+        assert(clip.st > last);
+        last = clip.st;
+      }
     }
   }
   assert(heading && (!film || work.blocks[0].at === 0));
