@@ -304,6 +304,19 @@ async function run(engine) {
           const guide = p.locator('#guides');
           const pinned = () => guide.evaluate((el) => getComputedStyle(el).position === 'sticky');
           if (width > 820) {
+            // A resize can mask stale measurements from opening the updates list.
+            for (let pass = 0; pass < 3; pass++) {
+              if (pass) {
+                await click('#recent summary', home);
+                assert(!(await pinned()), 'Closed updates must release the guides');
+                await click('#recent summary', home + '#recent');
+              }
+              assert(await pinned(), 'Guides should pin without resizing on open ' + (pass + 1));
+              await p.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+              await waitForLayout(p);
+              const rect = await guide.boundingBox();
+              assert(rect.y >= 0 && rect.y + rect.height <= p.viewportSize().height + 1, 'Guides left the viewport');
+            }
             const height = Math.ceil((await guide.boundingBox()).height);
             await p.setViewportSize({ width, height: height + 56 });
             await waitForLayout(p);

@@ -4,6 +4,8 @@
       zone = 8 * 3600000;
     const items = [...document.querySelectorAll('[data-published]')];
     const details = document.querySelector('#recent');
+    const cover = document.querySelector('.cover');
+    const guides = document.getElementById('guides');
     const en = document.documentElement.lang === 'en';
     let timer, lastDay;
 
@@ -61,7 +63,13 @@
         for (const lead of document.querySelectorAll('.in-updates'))
           extra -= lead.getBoundingClientRect().height;
       }
-      document.querySelector('.cover').style.setProperty('--expanded', extra + 'px');
+      // Apply the list height before measuring the guides. Otherwise the grid
+      // can still stretch them to the height of the entire expanded column.
+      cover.style.setProperty('--expanded', extra + 'px');
+      if (!details.open) return;
+      const room = (innerHeight - guides.getBoundingClientRect().height) / 2;
+      cover.toggleAttribute('data-guides-fit', room >= 16);
+      cover.style.setProperty('--guide-room', room + 'px');
     }
     function sync() {
       const switcher = document.querySelector('[data-switch]');
@@ -88,6 +96,7 @@
     }
     if (details) {
       const ro = new ResizeObserver(measure);
+      ro.observe(details.closest('.writing'));
       ro.observe(details.querySelector('ul'));
       for (const li of document.querySelectorAll('[data-essay]')) ro.observe(li);
       details.addEventListener('toggle', () => {
@@ -101,6 +110,7 @@
         }
       });
       window.addEventListener('hashchange', restore);
+      window.addEventListener('resize', measure);
     }
     restore();
     window.addEventListener('pageshow', restore);
