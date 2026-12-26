@@ -48,5 +48,10 @@
     "slug": "beyond-maru-02",
     "sha256": "392f27dc725d2888e81c03af814b7f2eb1e008926eb4db80a48f9f87ecc1eeea",
     "publishedOn": "2026-12-25"
+  },
+  {
+    "slug": "maru-03-2",
+    "sha256": "0fba0e3e2d08e18e46b752e889d5a8519de922f544a8dad5fdaea3b744f0f54a",
+    "publishedOn": "2026-12-26"
   }
 ]
